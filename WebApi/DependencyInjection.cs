@@ -5,6 +5,8 @@ using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Filters;
 using WebApi.Services;
+using FluentValidation;
+using Microsoft.Extensions.Options;
 
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -75,22 +77,41 @@ public static class DependencyInjection
     public static IServiceCollection BindOptions(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtDetail>(configuration.GetSection("Jwt"));
-        //services.Configure<EncryptionDetails>(configuration.GetSection("EncryptionDetails"));
+        services.Configure<NinDetail>(configuration.GetSection("NinDetail"));
         EncryptionDetails.ClientKey = configuration["EncryptionDetails:ClientKey"]??"";
         EncryptionDetails.ClientSalt = configuration["EncryptionDetails:ClientSalt"] ?? "";
         return services;
     }
     public static IServiceCollection OptionsPostConfiguration(this IServiceCollection services)
     {
-        //services.PostConfigure<EncryptionDetails>(appOptions => {
-        //    var validator = new EncryptionDetailsValidator();
-        //    var result = validator.Validate(appOptions);
-        //    if (!result.IsValid)
-        //    {
-        //        throw new Exception(result.Errors.FirstOrDefault()?.ErrorMessage);
-        //    }
-        //});
+        services.AddOptionsValidation<NinDetail, NinDetailValidator>();
+        services.AddOptionsValidation<JwtDetail, JwtDetailValidator>();
+
         return services;
     }
-    
+
+    public static IServiceCollection TriggerConfigurationValidation(this IServiceCollection services)
+    {
+        var sp = services.BuildServiceProvider();
+        _ = sp.GetRequiredService<IOptions<JwtDetail>>().Value;
+        _ = sp.GetRequiredService<IOptions<NinDetail>>().Value;
+        
+        return services;
+    }
+
+    public static IServiceCollection AddOptionsValidation<TOptions, TValidator>(this IServiceCollection services)
+    where TOptions : class
+    where TValidator : IValidator<TOptions>, new()
+    {
+        services.PostConfigure<TOptions>(options =>
+        {
+            var validator = new TValidator();
+            var result = validator.Validate(options);
+            if (!result.IsValid)
+            {
+                throw new Exception(result.Errors.FirstOrDefault()?.ErrorMessage);
+            }
+        });
+        return services;
+    }
 }

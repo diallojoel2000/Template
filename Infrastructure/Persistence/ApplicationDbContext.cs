@@ -3,6 +3,7 @@ using Domain.Entities;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Reflection;
 
 namespace Infrastructure.Persistence;
@@ -15,8 +16,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>,  IApplic
     public DbSet<AppRole> AppRoles => Set<AppRole>();
     public DbSet<AppRolePermission> AppRolePermissions => Set<AppRolePermission>();
     public DbSet<LoginLog> LoginLogs => Set<LoginLog>();
-
+    public DbSet<Customer> Customers => Set<Customer>();
     
+
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

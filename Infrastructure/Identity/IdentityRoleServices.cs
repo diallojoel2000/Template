@@ -23,4 +23,11 @@ public class IdentityRoleServices: IIdentityRoleServices
         }
         return permissions;
     }
+
+    public async Task<Permission> GetRole(string id, CancellationToken cancellation)
+    {
+        var role = await _roleManager.Roles.FirstAsync(m=>m.Id==id, cancellation);
+        return new Permission { Id = role.Id, Name = role.Name };
+        
+    }
 }

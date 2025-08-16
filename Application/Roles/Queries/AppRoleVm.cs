@@ -1,7 +1,6 @@
-﻿using Application.Common.Interfaces;
-using Domain.Entities;
+﻿using Domain.Entities;
 
-namespace Application.Roles;
+namespace Application.Roles.Queries;
 public class AppRoleVm
 {
     public long Id { get; set; }

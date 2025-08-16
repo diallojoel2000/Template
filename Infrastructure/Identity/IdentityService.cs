@@ -41,7 +41,6 @@ public class IdentityService : IIdentityService
         _dateTime = dateTime;
         _httpContextAccessor = httpContextAccessor;
         _jwt = jwt.Value;
-        
     }
 
     public async Task<string?> GetUserNameAsync(string userId)

@@ -1,4 +1,6 @@
 ﻿
+using FluentValidation;
+
 namespace Application.Authentication.Commands.RefreshToken;
 
 public class RefreshTokenCommandValidator:AbstractValidator<RefreshTokenCommand>

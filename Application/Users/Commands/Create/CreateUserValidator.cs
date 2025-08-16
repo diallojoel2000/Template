@@ -1,4 +1,6 @@
-﻿namespace Application.Users;
+﻿using FluentValidation;
+
+namespace Application.Users;
 public class CreateUserValidator:AbstractValidator<CreateUserCommand>
 {
     public CreateUserValidator()

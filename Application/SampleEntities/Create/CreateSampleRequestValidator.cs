@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces;
+using FluentValidation;
 
 namespace Application.SampleEntities.Create;
 
