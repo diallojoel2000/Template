@@ -41,6 +41,7 @@ try
     builder.Services.AddWebServices();
     builder.Services.BindOptions(builder.Configuration);
     builder.Services.OptionsPostConfiguration();
+    builder.Services.TriggerConfigurationValidation();
 
     // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
     builder.Services.AddEndpointsApiExplorer();

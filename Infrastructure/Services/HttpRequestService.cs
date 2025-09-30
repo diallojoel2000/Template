@@ -55,10 +55,7 @@ public class HttpRequestService : IHttpRequestService
         {
             var json = await response.Content.ReadAsStringAsync();
 
-            if (_configuration.GetValue<bool>("LogApiResponse"))
-            {
-                _logger.LogInformation("Api Response: {@apiResponse}", _htmlEncoder.Encode(json));
-            }
+            _logger.LogInformation("Api Response: {@apiResponse}", _htmlEncoder.Encode(json));
             var apiResponseDto = JsonConvert.DeserializeObject<T>(json);
             return apiResponseDto;
         }

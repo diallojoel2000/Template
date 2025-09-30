@@ -1,4 +1,5 @@
 ﻿using Domain.Common;
+using Domain.Entities;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
@@ -87,6 +88,7 @@ public static class InitialiserExtensions
                 {
                     await _userManager.AddToRolesAsync(administrator, new[] { manageUserRole.Name, manageRole.Name });
                 }
+                
             }
 
             // Default data

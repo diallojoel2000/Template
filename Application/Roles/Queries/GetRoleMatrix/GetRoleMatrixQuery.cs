@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces;
+using Application.Roles.Queries;
 
 namespace Application.Roles;
 public record GetRoleMatrixQuery:IRequest<RoleMatrix>

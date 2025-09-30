@@ -1,6 +1,7 @@
 ﻿using Application.Authentication.Commands;
 using Application.Common.Interfaces;
 using Application.Common.Models;
+using Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
@@ -63,6 +64,12 @@ namespace Application.FunctionalTests.Setup
         
         public static async Task<string> GetToken()
         {
+            var sample = new SampleEntity
+            {
+                Name = "Sample",
+                Description = "Sample Description",
+            };
+
             var request = new ApiRequest
             {
                 Method = HttpMethod.Post,

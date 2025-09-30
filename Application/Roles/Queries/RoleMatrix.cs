@@ -4,7 +4,7 @@ using Application.Common.Models;
 using Domain.Entities;
 
 
-namespace Application.Roles;
+namespace Application.Roles.Queries;
 public class RoleMatrix
 {
     public List<AppRoleVm> Roles { get; set; } = new List<AppRoleVm>();
