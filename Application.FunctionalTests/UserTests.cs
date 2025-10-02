@@ -1,11 +1,11 @@
-﻿using Application.FunctionalTests.Setup;
+﻿using Application.IntegrationTests.Setup;
 using FluentAssertions;
 using Application.Common.Models;
 using Application.Users;
 using Newtonsoft.Json;
 using System.Net;
 
-namespace Application.FunctionalTests;
+namespace Application.IntegrationTests;
 public class UserTests:Testing
 {
     [Theory]

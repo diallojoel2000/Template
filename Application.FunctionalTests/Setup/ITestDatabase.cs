@@ -1,6 +1,6 @@
 ﻿using System.Data.Common;
 
-namespace Application.FunctionalTests;
+namespace Application.IntegrationTests;
 
 public interface ITestDatabase
 {

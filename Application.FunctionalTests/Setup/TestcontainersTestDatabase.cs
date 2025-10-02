@@ -6,7 +6,7 @@ using Respawn;
 using Testcontainers.MsSql;
 
 
-namespace Application.FunctionalTests.Setup;
+namespace Application.IntegrationTests.Setup;
 
 public class TestcontainersTestDatabase : ITestDatabase
 {

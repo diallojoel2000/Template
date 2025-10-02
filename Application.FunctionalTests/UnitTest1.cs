@@ -1,11 +1,11 @@
 using Application.Common.Exceptions;
-using Application.FunctionalTests.Setup;
+using Application.IntegrationTests.Setup;
 using FluentAssertions;
 using Newtonsoft.Json;
 using System.Net;
 using System.Text;
 
-namespace Application.FunctionalTests
+namespace Application.IntegrationTests
 {
     public class UnitTest1:Testing
     {

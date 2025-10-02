@@ -2,7 +2,7 @@
 using Newtonsoft.Json;
 using System.Text;
 
-namespace Application.FunctionalTests.Setup;
+namespace Application.IntegrationTests.Setup;
 public class HttpServices
 {
     private readonly HttpClient client;

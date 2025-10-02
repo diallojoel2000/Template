@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using static Infrastructure.Persistence.InitialiserExtensions;
 
-namespace Application.FunctionalTests.Setup
+namespace Application.IntegrationTests.Setup
 {
     [CollectionDefinition("Sequential Tests", DisableParallelization = true)]
     [Collection("Sequential Tests")]

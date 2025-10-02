@@ -3,12 +3,12 @@ using System.Net.Http.Json;
 using Application.Common.Models;
 using Application.SampleEntities.Commands;
 using Application.SampleEntities.Queries;
-using Application.FunctionalTests.Setup;
+using Application.IntegrationTests.Setup;
 using FluentAssertions;
 using Domain.Entities;
 using System.Net.Http.Headers;
 
-namespace Application.FunctionalTests
+namespace Application.IntegrationTests
 {
     public class SampleDatasControllerTests : Testing
     {

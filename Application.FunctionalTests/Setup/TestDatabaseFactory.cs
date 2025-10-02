@@ -1,4 +1,4 @@
-﻿namespace Application.FunctionalTests.Setup;
+﻿namespace Application.IntegrationTests.Setup;
 
 public static class TestDatabaseFactory
 {
