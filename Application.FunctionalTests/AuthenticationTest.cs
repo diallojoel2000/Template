@@ -13,7 +13,6 @@ public class AuthenticationTest:Testing
     [Fact]
     public async Task ShouldAuthenticateSucessfully()
     {
-        await SeedDatabase();
         var request = new ApiRequest
         {
             Data = new LoginCommand

@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using System.Reflection;
 
 namespace Application.Common.Mappings;
@@ -7,7 +8,10 @@ public class MappingProfile : Profile
     {
         ApplyMappingsFromAssembly(Assembly.GetExecutingAssembly());
     }
-
+    public MappingProfile(IEncryptionService encryptionService)
+    {
+        ApplyMappingsFromAssembly(Assembly.GetExecutingAssembly(), encryptionService);
+    }
     private void ApplyMappingsFromAssembly(Assembly assembly)
     {
         var mapFromType = typeof(IMapFrom<>);
@@ -59,6 +63,33 @@ public class MappingProfile : Profile
                         interfaceMethodInfo?.Invoke(instance, new object[] { this });
                     }
                 }
+            }
+        }
+    }
+
+    private void ApplyMappingsFromAssembly(Assembly assembly, IEncryptionService encryptionService)
+    {
+        var mapFromType = typeof(IMapFrom<>);
+        var mappingMethodName = nameof(IMapFrom<object>.Mapping);
+
+        var types = assembly.GetExportedTypes()
+            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == mapFromType))
+            .ToList();
+
+        foreach (var type in types)
+        {
+            var instance = Activator.CreateInstance(type);
+
+            var methodInfo = type.GetMethod(mappingMethodName, new[] { typeof(Profile), typeof(IEncryptionService) });
+            if (methodInfo != null)
+            {
+                methodInfo.Invoke(instance, new object[] { this, encryptionService });
+            }
+            else
+            {
+                var interfaceMethodInfo = type.GetInterfaceMap(mapFromType).TargetMethods
+                    .FirstOrDefault(m => m.Name == mappingMethodName);
+                interfaceMethodInfo?.Invoke(instance, new object[] { this, encryptionService });
             }
         }
     }

@@ -26,10 +26,28 @@ public class EncryptionService : IEncryptionService
         var encryptedFromJavascript = EncryptStringToBytes(plainText, secretkey, ivKey);
         return encryptedFromJavascript;
     }
+    public string UrlSafeEncryptAes(string plainText)
+    {
+        var encrypted = EncryptAes(plainText);
+        // Make the encrypted string URL-safe
+        var urlSafeEncrypted = encrypted.Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        return urlSafeEncrypted;
+    }
+    public string UrlSafeDecryptAes(string urlSafeCipherText)
+    {
+        // Revert the URL-safe changes
+        var paddedLength = urlSafeCipherText.Length % 4;
+        if (paddedLength > 0)
+        {
+            urlSafeCipherText += new string('=', 4 - paddedLength); // Pad with '=' to make length a multiple of 4
+        }
+        var cipherText = urlSafeCipherText.Replace('-', '+').Replace('_', '/');
+        return DecryptAes(cipherText);
+    }
     public bool IsValidId(string modelId)
     {
         long id = 0;
-        long.TryParse(DecryptAes(modelId), out id);
+        long.TryParse(UrlSafeDecryptAes(modelId), out id);
         if (id == 0)
         {
             return false;
@@ -42,7 +60,7 @@ public class EncryptionService : IEncryptionService
     public long GetDecryptedId(string modelId)
     {
         long id = 0;
-        long.TryParse(DecryptAes(modelId), out id);
+        long.TryParse(UrlSafeDecryptAes(modelId), out id);
         return id;
     }
     private static string DecryptStringFromBytes(byte[] cipherText, byte[] key, byte[] iv)
