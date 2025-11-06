@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using static Infrastructure.Persistence.InitialiserExtensions;
 
-namespace Application.IntegrationTests.Setup
+namespace Application.FunctionalTests.Setup
 {
     [CollectionDefinition("Sequential Tests", DisableParallelization = true)]
     [Collection("Sequential Tests")]
@@ -18,7 +18,6 @@ namespace Application.IntegrationTests.Setup
         private static IServiceScopeFactory _scopeFactory = null!;
         public static HttpClient _client = null!;
         public static IEncryptionService _encryptionService = null!;
-        public static IApplicationDbContext _context = null!;
 
         public async Task InitializeAsync()
         {
@@ -29,7 +28,7 @@ namespace Application.IntegrationTests.Setup
             _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
             _client = _factory.CreateClient();
             _encryptionService = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IEncryptionService>();
-            _context = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IApplicationDbContext>();
+
             await ResetState();
         }
         public static async Task ResetState()
@@ -65,7 +64,6 @@ namespace Application.IntegrationTests.Setup
         
         public static async Task<string> GetToken()
         {
-            await SeedDatabase();
             var sample = new SampleEntity
             {
                 Name = "Sample",
