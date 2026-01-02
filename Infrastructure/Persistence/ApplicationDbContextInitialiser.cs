@@ -64,7 +64,9 @@ public static class InitialiserExtensions
 
         public async Task TrySeedAsync()
         {
-            //await CreateApplicationClasses();
+            //CreateApplicationClasses();
+            //CreateAllCQRSClasses();
+            
             // Default roles
             var manageUserRole = new IdentityRole("ManageUsers");
             var manageRole = new IdentityRole("ManageRoles");
@@ -84,7 +86,7 @@ public static class InitialiserExtensions
             if (_userManager.Users.All(u => u.UserName != administrator.UserName))
             {
                 await _userManager.CreateAsync(administrator, "Administrator1!");
-                if (!string.IsNullOrWhiteSpace(manageUserRole.Name))
+                if (!string.IsNullOrWhiteSpace(manageUserRole.Name) && !string.IsNullOrWhiteSpace(manageRole.Name))
                 {
                     await _userManager.AddToRolesAsync(administrator, new[] { manageUserRole.Name, manageRole.Name });
                 }
@@ -96,7 +98,7 @@ public static class InitialiserExtensions
 
         }
 
-        public async Task CreateApplicationClasses()
+        public void CreateApplicationClasses()
         {
             var baseFolder = "\\GeneratedClasses";
             if (!Directory.Exists(baseFolder))
@@ -126,6 +128,48 @@ public static class InitialiserExtensions
                     var prop = item.Name;
                 }
             }
+        }
+
+        public void CreateAllCQRSClasses()
+        {
+            var baseFolder = Path.Combine(Directory.GetCurrentDirectory(), "GeneratedCQRS");
+            if (!Directory.Exists(baseFolder))
+            {
+                Directory.CreateDirectory(baseFolder);
+            }
+            var appFolder = Path.Combine(baseFolder, $"Application_{DateTime.Now:yyyyMMdd_HHmmss}");
+            Directory.CreateDirectory(appFolder);
+
+            _logger.LogInformation("Starting CQRS generation in folder: {AppFolder}", appFolder);
+
+            var entityTypes = _context.Model.GetEntityTypes();
+            foreach (var entityType in entityTypes)
+            {
+                var entity = entityType.ClrType;
+                
+                // Skip Identity entities
+                if (entity.Name.StartsWith("Identity") || entity.Name.StartsWith("AspNet"))
+                {
+                    continue;
+                }
+
+                _logger.LogInformation("Generating CQRS for entity: {EntityName}", entity.Name);
+                
+                var properties = entityType.GetProperties();
+                
+                try
+                {
+                    CreateCQRS.GenerateAllCQRS(entity, properties, appFolder);
+                    _logger.LogInformation("Successfully generated CQRS for {EntityName}", entity.Name);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error generating CQRS for entity {EntityName}", entity.Name);
+                    throw;
+                }
+            }
+
+            _logger.LogInformation("CQRS generation completed successfully in: {AppFolder}", appFolder);
         }
     }
 }
