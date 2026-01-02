@@ -71,15 +71,13 @@ try
     }
     else
     {
-        app.UseHsts();
         app.UseForwardedHeaders(new ForwardedHeadersOptions
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedProto
         });
+        app.UseHsts();
+        await app.InitialiseDatabaseAsync();
     }
-
-    await app.InitialiseDatabaseAsync();
-
     app.UseCors("AllowAll");
     app.UseHealthChecks("/health");
     

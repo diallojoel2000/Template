@@ -9,10 +9,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
-using System.Data;
+
 using System.Text;
 using static Infrastructure.Persistence.InitialiserExtensions;
-using AdoNetCore.AseClient;
 
 namespace Microsoft.Extensions.DependencyInjection;
 public static class DependencyInjection
@@ -30,17 +29,6 @@ public static class DependencyInjection
 
 
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-
-
-        #region Sybase Connection
-        var sybaseConnectionString = configuration.GetConnectionString("SybaseConnection");
-        if (string.IsNullOrEmpty(sybaseConnectionString))
-        {
-            throw new ArgumentException("SybaseConnection string is not configured in appsettings.json or environment variables.");
-        }
-
-        services.AddScoped<IDbConnection>(_ => new AseConnection(sybaseConnectionString)); 
-        #endregion
 
 
         services.AddScoped<ApplicationDbContextInitialiser>();
@@ -78,8 +66,7 @@ public static class DependencyInjection
         services.AddTransient<IEncryptionService, EncryptionService>();
         
         services.AddTransient<IHttpRequestService, HttpRequestService>();
-        services.AddTransient<INinService, NinService>();
-
+        
         services.AddAuthorization(options =>
              options.AddPolicy("CanPurge", policy => policy.RequireRole("Administrator")));
 

@@ -4,10 +4,11 @@ using Application.Common.Models;
 using Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Newtonsoft.Json;
 using static Infrastructure.Persistence.InitialiserExtensions;
 
-namespace Application.FunctionalTests.Setup
+namespace Application.IntegrationTests.Setup
 {
     [CollectionDefinition("Sequential Tests", DisableParallelization = true)]
     [Collection("Sequential Tests")]
@@ -18,17 +19,32 @@ namespace Application.FunctionalTests.Setup
         private static IServiceScopeFactory _scopeFactory = null!;
         public static HttpClient _client = null!;
         public static IEncryptionService _encryptionService = null!;
+        public static IApplicationDbContext _context = null!;
 
-        public async Task InitializeAsync()
+        protected static void SetCurrentUser(IUser user)
         {
-            _database = await TestDatabaseFactory.CreateAsync();
-
-            _factory = new CustomWebApplicationFactory(_database.GetConnection());
+            _factory = new CustomWebApplicationFactory(_database.GetConnection(),user);
 
             _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
             _client = _factory.CreateClient();
             _encryptionService = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IEncryptionService>();
+            _context = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        }
+        private IUser ClearUser()
+        {
+            var user = Mock.Of<IUser>(u => u.Id == "" && u.Username == "");
+            return user;
+        }
+        public async Task InitializeAsync()
+        {
+            _database = await TestDatabaseFactory.CreateAsync();
 
+            _factory = new CustomWebApplicationFactory(_database.GetConnection(), ClearUser());
+
+            _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
+            _client = _factory.CreateClient();
+            _encryptionService = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IEncryptionService>();
+            _context = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IApplicationDbContext>();
             await ResetState();
         }
         public static async Task ResetState()
@@ -64,12 +80,7 @@ namespace Application.FunctionalTests.Setup
         
         public static async Task<string> GetToken()
         {
-            var sample = new SampleEntity
-            {
-                Name = "Sample",
-                Description = "Sample Description",
-            };
-
+            await SeedDatabase();
             var request = new ApiRequest
             {
                 Method = HttpMethod.Post,

@@ -13,6 +13,7 @@ public class AuthenticationTest:Testing
     [Fact]
     public async Task ShouldAuthenticateSucessfully()
     {
+        await SeedDatabase();
         var request = new ApiRequest
         {
             Data = new LoginCommand
@@ -38,6 +39,7 @@ public class AuthenticationTest:Testing
     [Fact]
     public async Task ShouldReturnBadRequest()
     {
+        await SeedDatabase();
         var data = new LoginCommand
         {
             Username = "administrator@loca",

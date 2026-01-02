@@ -1,4 +1,5 @@
-﻿using Infrastructure.Persistence;
+﻿using Application.Common.Interfaces;
+using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -12,10 +13,12 @@ namespace Application.IntegrationTests.Setup;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly DbConnection _connection;
-    
-    public CustomWebApplicationFactory(DbConnection connection)
+    private readonly IUser _user;
+
+    public CustomWebApplicationFactory(DbConnection connection, IUser user)
     {
         _connection = connection;
+        _user = user;
     }
 
     protected override void ConfigureClient(HttpClient client)
@@ -27,6 +30,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IUser>()
+            .AddScoped(provider => _user);
+
             services
                 .RemoveAll<DbContextOptions<ApplicationDbContext>>()
                 .AddDbContext<ApplicationDbContext>((sp, options) =>
