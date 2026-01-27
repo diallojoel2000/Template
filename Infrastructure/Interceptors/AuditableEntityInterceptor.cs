@@ -3,6 +3,7 @@ using Domain.Common;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using Domain.Entities;
 
 
 namespace Infrastructure.Interceptors;
@@ -51,6 +52,58 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
                 entry.Entity.LastModified = _dateTime.Now;
             }
         }
+
+        foreach (var entry in context.ChangeTracker.Entries())
+        {
+            if (entry.State is EntityState.Modified || entry.HasChangedOwnedEntities())
+            {
+                var entityName = entry.Entity.GetType().Name;
+                var primaryKey = GetPrimaryKeyValue(entry);
+                if (primaryKey == null)
+                    continue;
+                foreach (var prop in entry.OriginalValues.Properties)
+                {
+                    var currentValue = entry.Property(prop.Name).CurrentValue;
+                    var originalValue = entry.Property(prop.Name).OriginalValue;
+                    if (entry.Property(prop).IsModified)
+                    {
+                        var changeLoged = new ChangeLog
+                        {
+                            PropertyName = prop.Name,
+                            EntityName = entityName,
+                            PrimaryKeyValue = primaryKey,
+                            DateChanged = DateTime.UtcNow,
+                            OldValue = originalValue?.ToString(),
+                            NewValue = currentValue?.ToString(),
+                        };
+                        if (changeLoged.OldValue != changeLoged.NewValue)
+                        {
+                            context.Set<ChangeLog>().Add(changeLoged);
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+    string? GetPrimaryKeyValue(EntityEntry entry)
+    {
+        var key = entry.Metadata.FindPrimaryKey();
+
+        if (key == null)
+            return null;
+
+        // For single-column primary keys
+        if (key.Properties.Count == 1)
+        {
+            return entry.Property(key.Properties[0].Name).CurrentValue.ToString();
+        }
+
+        // For composite primary keys, create a composite string
+        var keyValues = key.Properties
+            .Select(p => entry.Property(p.Name).CurrentValue?.ToString() ?? "null");
+
+        return string.Join("|", keyValues);
     }
 }
 

@@ -17,7 +17,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>,  IApplic
     public DbSet<AppRolePermission> AppRolePermissions => Set<AppRolePermission>();
     public DbSet<LoginLog> LoginLogs => Set<LoginLog>();
     public DbSet<Customer> Customers => Set<Customer>();
-    
+    public DbSet<ChangeLog> ChangeLogs => Set<ChangeLog>();
 
 
     protected override void OnModelCreating(ModelBuilder builder)
