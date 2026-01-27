@@ -1,10 +1,8 @@
 ﻿using Application.Authentication.Commands;
 using Application.Common.Interfaces;
 using Application.Common.Models;
-using Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using Moq;
 using Newtonsoft.Json;
 using static Infrastructure.Persistence.InitialiserExtensions;
 
@@ -21,25 +19,12 @@ namespace Application.IntegrationTests.Setup
         public static IEncryptionService _encryptionService = null!;
         public static IApplicationDbContext _context = null!;
 
-        protected static void SetCurrentUser(IUser user)
-        {
-            _factory = new CustomWebApplicationFactory(_database.GetConnection(),user);
-
-            _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
-            _client = _factory.CreateClient();
-            _encryptionService = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IEncryptionService>();
-            _context = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        }
-        private IUser ClearUser()
-        {
-            var user = Mock.Of<IUser>(u => u.Id == "" && u.Username == "");
-            return user;
-        }
+       
         public async Task InitializeAsync()
         {
             _database = await TestDatabaseFactory.CreateAsync();
 
-            _factory = new CustomWebApplicationFactory(_database.GetConnection(), ClearUser());
+            _factory = new CustomWebApplicationFactory(_database.GetConnection());
 
             _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
             _client = _factory.CreateClient();

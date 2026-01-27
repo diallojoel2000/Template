@@ -19,14 +19,13 @@ internal class HandleRefreshTokenCommand : IRequestHandler<RefreshTokenCommand, 
     }
     public async Task<ResponseDto> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
-        if(string.IsNullOrEmpty(_currentUser.Username))
+        var response = new ResponseDto();
+        if (string.IsNullOrEmpty(_currentUser.Username))
         {
-            throw new Common.Exceptions.ValidationException("Username cannot be empty");
+            response.IsSuccess = false;
+            response.DisplayMessage = "Username cannot be empty";
         }
-        var response = await _identityService.RefreshToken(_currentUser.Username, request.Token??"", cancellationToken);
-        if (!response.IsSuccess)
-            throw new Common.Exceptions.ValidationException(response.DisplayMessage);
-
+        response = await _identityService.RefreshToken(_currentUser.Username, request.Token??"", cancellationToken);
         return response;
     }
 

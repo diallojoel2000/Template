@@ -4,12 +4,12 @@ using Domain.Entities;
 
 namespace Application.Authentication.Commands
 {
-    public record LoginCommand:IRequest<ResponseDto>
+    public record LoginCommand:IRequest<ResponseDto<TokenVm>>
     {
         public string Username { get; init; } = null!;
         public string Password { get; init; } = null!;
     }
-    public class LoginCommandHandler : IRequestHandler<LoginCommand, ResponseDto>
+    public class LoginCommandHandler : IRequestHandler<LoginCommand, ResponseDto<TokenVm>>
     {
         private readonly IIdentityService _identityService;
         private IEncryptionService _encryptionService;
@@ -25,13 +25,13 @@ namespace Application.Authentication.Commands
             _currentUser = currentUser;
         }
 
-        public async Task<ResponseDto> Handle(LoginCommand request, CancellationToken cancellationToken)
+        public async Task<ResponseDto<TokenVm>> Handle(LoginCommand request, CancellationToken cancellationToken)
         {
             //var response = await _identityService.LoginAsync(request.Username, request.Password, _jwtDetail);
             var response = await _identityService.LoginAsync(_encryptionService.DecryptAes(request.Username), _encryptionService.DecryptAes(request.Password));
             if(!response.IsSuccess)
             {
-                throw new Common.Exceptions.ValidationException(response.DisplayMessage);
+                return response;
             }
             await LogAuthentication(request.Username, "Login", cancellationToken);
             return response;

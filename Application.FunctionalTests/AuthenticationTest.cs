@@ -1,6 +1,7 @@
 ﻿using Application.Authentication.Commands;
 using Application.Common.Models;
 using Application.IntegrationTests.Setup;
+using Azure;
 using FluentAssertions;
 using Newtonsoft.Json;
 using System.Net;
@@ -28,12 +29,12 @@ public class AuthenticationTest:Testing
         var response = await new HttpServices(_client).SendAsync(request);
 
         var json = await response.Content.ReadAsStringAsync();
-        var apiResponse = JsonConvert.DeserializeObject<ResponseDto>(json);
+        var apiResponse = JsonConvert.DeserializeObject<ResponseDto<TokenVm>>(json);
         apiResponse.Should().NotBeNull();
         apiResponse!.IsSuccess.Should().BeTrue();
-        TokenVm tokenVm = JsonConvert.DeserializeObject<TokenVm>(apiResponse.Result.ToString());
-        tokenVm.Should().NotBeNull();
-        tokenVm.Token.Should().NotBeNull();
+        //TokenVm tokenVm = JsonConvert.DeserializeObject<TokenVm>(apiResponse.Result.ToString());
+        apiResponse.Result.Should().NotBeNull();
+        apiResponse.Result.Token.Should().NotBeNull();
     }
 
     [Fact]

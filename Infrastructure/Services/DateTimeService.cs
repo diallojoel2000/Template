@@ -3,5 +3,7 @@
 namespace Infrastructure.Services;
 public class DateTimeService : IDateTime
 {
-    public DateTime Now => DateTime.Now.AddHours(1);
+    private static readonly TimeZoneInfo _timeZoneInfo = TimeZoneInfo.FindSystemTimeZoneById("W. Central Africa Standard Time");
+    public DateTime Now => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _timeZoneInfo);
+    public DateTime Today => Now.Date;
 }

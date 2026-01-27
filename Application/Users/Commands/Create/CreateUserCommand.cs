@@ -19,15 +19,17 @@ internal class CreateUserCommandHandler:IRequestHandler<CreateUserCommand, Respo
 
     public async Task<ResponseDto> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
+        var response = new ResponseDto();
         var result = await _identityServices.CreateUserAsync(request.FullName, request.UserName,request.Email,request.Password);
         if (!result.Result.Succeeded)
         {
-            throw new Common.Exceptions.ValidationException(result.Result.Errors[0]);
+            response.IsSuccess = false;
+            response.DisplayMessage = result.Result.Errors[0];
+            response.ErrorMessage = result.Result.Errors.ToList();
+            return response;
         }
 
-        return new ResponseDto
-        {
-            DisplayMessage = "User was created successfully"
-        };
+        response.DisplayMessage = "User was created successfully";
+        return response;
     }
 }

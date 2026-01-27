@@ -11,7 +11,7 @@ public class AuthenticationController : ApiControllerBase
     [AllowAnonymous]
     [HttpPost]
     [Route("Login")]
-    public async Task<ActionResult<ResponseDto>> Login(LoginCommand command)
+    public async Task<ActionResult<ResponseDto<TokenVm>>> Login(LoginCommand command)
     {
         var response = await Mediator.Send(command);
         return Ok(response);

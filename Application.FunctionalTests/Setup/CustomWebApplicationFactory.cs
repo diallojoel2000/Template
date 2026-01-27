@@ -13,12 +13,10 @@ namespace Application.IntegrationTests.Setup;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly DbConnection _connection;
-    private readonly IUser _user;
 
-    public CustomWebApplicationFactory(DbConnection connection, IUser user)
+    public CustomWebApplicationFactory(DbConnection connection)
     {
         _connection = connection;
-        _user = user;
     }
 
     protected override void ConfigureClient(HttpClient client)
@@ -30,9 +28,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IUser>()
-            .AddScoped(provider => _user);
-
             services
                 .RemoveAll<DbContextOptions<ApplicationDbContext>>()
                 .AddDbContext<ApplicationDbContext>((sp, options) =>

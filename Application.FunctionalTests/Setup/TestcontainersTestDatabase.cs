@@ -10,6 +10,7 @@ namespace Application.IntegrationTests.Setup;
 
 public class TestcontainersTestDatabase : ITestDatabase
 {
+    private const string DatabaseName = "TestDb";
     private readonly MsSqlContainer _container;
     private DbConnection _connection = null!;
     private string _connectionString = null!;
@@ -17,7 +18,7 @@ public class TestcontainersTestDatabase : ITestDatabase
 
     public TestcontainersTestDatabase()
     {
-        _container = new MsSqlBuilder()
+        _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
             .WithAutoRemove(true)
             .Build();
     }
@@ -25,10 +26,16 @@ public class TestcontainersTestDatabase : ITestDatabase
     public async Task InitialiseAsync()
     {
         await _container.StartAsync();
-
-        _connectionString = _container.GetConnectionString();
+        await _container.ExecScriptAsync($"CREATE DATABASE {DatabaseName}");
+        var builder = new SqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            InitialCatalog = DatabaseName,
+            MultipleActiveResultSets = true
+        };
+        _connectionString = builder.ConnectionString;
 
         _connection = new SqlConnection(_connectionString);
+        await _connection.OpenAsync();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(_connectionString)
@@ -36,9 +43,9 @@ public class TestcontainersTestDatabase : ITestDatabase
 
         var context = new ApplicationDbContext(options);
 
-        context.Database.Migrate();
+        await context.Database.EnsureCreatedAsync();
 
-        _respawner = await Respawner.CreateAsync(_connectionString, new RespawnerOptions
+        _respawner = await Respawner.CreateAsync(_connection, new RespawnerOptions
         {
             TablesToIgnore = new Respawn.Graph.Table[] { "__EFMigrationsHistory" }
         });
@@ -52,7 +59,11 @@ public class TestcontainersTestDatabase : ITestDatabase
 
     public async Task ResetAsync()
     {
-        await _respawner.ResetAsync(_connectionString);
+        if(_connection.State != System.Data.ConnectionState.Open)
+        {
+            await _connection.OpenAsync();
+        }
+        await _respawner.ResetAsync(_connection);
     }
 
     public async Task DisposeAsync()

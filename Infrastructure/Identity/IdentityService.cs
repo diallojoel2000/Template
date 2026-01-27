@@ -16,7 +16,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using NanoidDotNet;
-using Application.Common.Exceptions;
+using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Identity;
 
@@ -28,12 +28,13 @@ public class IdentityService : IIdentityService
     private readonly IDateTime _dateTime;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly JwtDetail _jwt;
+    private readonly ILogger<IdentityService> _logger;
 
     public IdentityService(
         UserManager<ApplicationUser> userManager,
         IUserClaimsPrincipalFactory<ApplicationUser> userClaimsPrincipalFactory,
         IAuthorizationService authorizationService, IDateTime dateTime, 
-        IHttpContextAccessor httpContextAccessor, IOptions<JwtDetail> jwt)
+        IHttpContextAccessor httpContextAccessor, IOptions<JwtDetail> jwt, ILogger<IdentityService> logger)
     {
         _userManager = userManager;
         _userClaimsPrincipalFactory = userClaimsPrincipalFactory;
@@ -41,6 +42,7 @@ public class IdentityService : IIdentityService
         _dateTime = dateTime;
         _httpContextAccessor = httpContextAccessor;
         _jwt = jwt.Value;
+        _logger = logger;
     }
 
     public async Task<string?> GetUserNameAsync(string userId)
@@ -49,11 +51,11 @@ public class IdentityService : IIdentityService
 
         return user?.UserName;
     }
-    public async Task<ResponseDto> LoginAsync(string username, string password)
+    public async Task<ResponseDto<TokenVm>> LoginAsync(string username, string password)
     {
         try
         {
-            var response = new ResponseDto();
+            var response = new ResponseDto<TokenVm>();
 
             var user = await _userManager.Users.FirstOrDefaultAsync(m => m.UserName!.ToLower() == username.ToLower());
             if (user == null)
@@ -85,7 +87,7 @@ public class IdentityService : IIdentityService
                 claims.Add(new Claim(JwtRegisteredClaimNames.Sub, user.Id));
                 claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""));
                 claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
-                
+                claims.Add(new Claim("Fullname", user.FullName));
 
                 var token = CreateToken(new ClaimsIdentity(claims));
                 
@@ -130,11 +132,11 @@ public class IdentityService : IIdentityService
         }
         catch (Exception ex)
         {
-            return new ResponseDto
+            _logger.LogError(ex, "An error occurred during login for user {Username}", username);
+            return new ResponseDto<TokenVm>
             {
                 IsSuccess = false,
-                DisplayMessage = ex.Message,
-                ErrorMessage = new List<string> { Convert.ToString(ex) }
+                DisplayMessage = "An exception occurred, kindly contact the administrator",
             };
         }
 
@@ -198,7 +200,9 @@ public class IdentityService : IIdentityService
         var user = await _userManager.FindByIdAsync(id);
         if (user == null)
         {
-            throw new ValidationException("User does not exist");
+            response.IsSuccess = false;
+            response.DisplayMessage = "User does not exist";
+            return response;
         }
 
         var code = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -211,9 +215,10 @@ public class IdentityService : IIdentityService
             response.DisplayMessage = $"Password has been reset to {password}";
             return response;
         }
-       
-        throw new ValidationException(result!.Errors!.FirstOrDefault()!.Description);
-        
+        response.IsSuccess = false;
+        response.DisplayMessage = result!.Errors!.FirstOrDefault()!.Description;
+        response.ErrorMessage = result.Errors.Select(e => e.Description).ToList();
+        return response;
     }
     public async Task<ResponseDto> LockAccount(string id)
     {
@@ -335,7 +340,7 @@ public class IdentityService : IIdentityService
                 {
                     // Handle cases where the property doesn't exist or is not a string (or convertible to string)
                     // You might want to log a warning or throw an exception depending on your needs.
-                    Console.WriteLine($"Warning: Property '{propertyName}' not found or not a string/convertible to string on type '{typeof(T).Name}'.");
+                    //Console.WriteLine($"Warning: Property '{propertyName}' not found or not a string/convertible to string on type '{typeof(T).Name}'.");
                 }
             }
         }

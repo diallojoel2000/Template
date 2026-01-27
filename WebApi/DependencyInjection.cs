@@ -1,6 +1,5 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Models;
-using FluentValidation.AspNetCore;
 using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using WebApi.Filters;
@@ -29,13 +28,7 @@ public static class DependencyInjection
             options.Filters.Add<ApiExceptionFilterAttribute>();
         });
 
-        services.AddFluentValidationAutoValidation(options =>
-         {
-             options.DisableDataAnnotationsValidation = true; 
-         })
-        .AddFluentValidationClientsideAdapters();
-
-
+        
         services.AddRazorPages();
         services.Configure<CookiePolicyOptions>(options =>
         {

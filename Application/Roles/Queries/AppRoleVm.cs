@@ -1,14 +1,14 @@
-﻿using Domain.Entities;
+﻿using Application.Common.Interfaces;
+using Application.Common.Mappings;
+using Domain.Entities;
 
 namespace Application.Roles.Queries;
-public class AppRoleVm
+public class AppRoleVm : IMapFrom<AppRole>
 {
     public long Id { get; set; }
     public string Name { get; set; } = null!;
-    private class Mapping : Profile
+    public void Mapping(Profile profile, IEncryptionService encryptionService)
     {
-        public Mapping() {
-            CreateMap<AppRole, AppRoleVm>();
-        }
+        profile.CreateMap<AppRole, AppRoleVm>();
     }
 }

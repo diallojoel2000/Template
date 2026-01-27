@@ -1,36 +1,38 @@
-using Application.Common.Mappings;
 using Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 using Serilog.Enrichers.Sensitive;
 
-var config = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json", optional: false)
-    .Build();
 
 Log.Logger = new LoggerConfiguration()
-    .Enrich.FromLogContext().Enrich.WithSensitiveDataMasking(options =>
-    {
-        //Add other secrets here
-        options.MaskProperties.Add("X-CallerPassword");
-        options.MaskProperties.Add("password");
-        options.MaskProperties.Add("token");
-        options.MaskProperties.Add("refreshToken");
-        options.MaskProperties.Add("answer");
-        options.MaskingOperators = new List<IMaskingOperator>
-        {
-            new IbanMaskingOperator(),
-            new CreditCardMaskingOperator(),
-            // etc etc
-        };
-    })
-    .ReadFrom.Configuration(config)
-        .CreateLogger();
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
 
 try
 {
     var builder = WebApplication.CreateBuilder(args);
-    builder.Host.UseSerilog();
+    builder.Host.UseSerilog((ctx, services, lc) => lc
+        .ReadFrom.Configuration(ctx.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .Enrich.WithSensitiveDataMasking(options =>
+        {
+            //Add other secrets here
+            options.MaskProperties.Add(MaskProperty.WithDefaults("X-CallerPassword"));
+            options.MaskProperties.Add(MaskProperty.WithDefaults("password"));
+            options.MaskProperties.Add(MaskProperty.WithDefaults("token"));
+            options.MaskProperties.Add(MaskProperty.WithDefaults("refreshToken"));
+            options.MaskProperties.Add(MaskProperty.WithDefaults("answer"));
+            options.MaskingOperators = new List<IMaskingOperator>
+            {
+                new IbanMaskingOperator(),
+                new CreditCardMaskingOperator(),
+                // etc etc
+            };
+        })
+        .WriteTo.Console()
+    );
 
     // Add services to the container.
     builder.Services.AddKeyVaultIfConfigured(builder.Configuration);
@@ -82,7 +84,6 @@ try
     app.UseHealthChecks("/health");
     
     app.UseHttpsRedirection();
-    app.UseStaticFiles();
     app.UseAuthentication();
     app.UseAuthorization();
     app.UseCookiePolicy();
