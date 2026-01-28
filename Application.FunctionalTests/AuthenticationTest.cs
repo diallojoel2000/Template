@@ -9,8 +9,12 @@ using System.Text;
 
 
 namespace Application.IntegrationTests;
-public class AuthenticationTest:Testing
+public class AuthenticationTest : Testing
 {
+    public AuthenticationTest(TestingFixture fixture) : base(fixture)
+    {
+    }
+
     [Fact]
     public async Task ShouldAuthenticateSucessfully()
     {

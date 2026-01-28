@@ -8,64 +8,126 @@ using static Infrastructure.Persistence.InitialiserExtensions;
 
 namespace Application.IntegrationTests.Setup
 {
-    [CollectionDefinition("Sequential Tests", DisableParallelization = true)]
-    [Collection("Sequential Tests")]
-    public partial class Testing : IAsyncLifetime
+    // Shared collection fixture that ensures all tests use the same database container
+    [CollectionDefinition("Database Collection")]
+    public class DatabaseCollection : ICollectionFixture<TestingFixture>
+    {
+        // This class has no code, and is never created.
+        // Its purpose is simply to be the place to apply [CollectionDefinition] and all the ICollectionFixture<> interfaces.
+    }
+
+    // Fixture class that manages the shared database container lifecycle
+    public class TestingFixture : IAsyncLifetime
     {
         private static ITestDatabase _database = null!;
         private static CustomWebApplicationFactory _factory = null!;
         private static IServiceScopeFactory _scopeFactory = null!;
-        public static HttpClient _client = null!;
-        public static IEncryptionService _encryptionService = null!;
-        public static IApplicationDbContext _context = null!;
+        private static bool _isSeeded = false;
+        private static readonly SemaphoreSlim _seedLock = new SemaphoreSlim(1, 1);
 
-       
+        public ITestDatabase Database => _database;
+        public CustomWebApplicationFactory Factory => _factory;
+        public IServiceScopeFactory ScopeFactory => _scopeFactory;
+
         public async Task InitializeAsync()
         {
+            // Initialize database container once for all tests
             _database = await TestDatabaseFactory.CreateAsync();
-
             _factory = new CustomWebApplicationFactory(_database.GetConnection());
-
             _scopeFactory = _factory.Services.GetRequiredService<IServiceScopeFactory>();
-            _client = _factory.CreateClient();
-            _encryptionService = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IEncryptionService>();
-            _context = _scopeFactory.CreateScope().ServiceProvider.GetRequiredService<IApplicationDbContext>();
-            await ResetState();
+            _isSeeded = false;
         }
-        public static async Task ResetState()
+
+        public async Task DisposeAsync()
+        {
+            // Cleanup happens once after all tests complete
+            await _factory.DisposeAsync();
+            await _database.DisposeAsync();
+        }
+
+        public async Task EnsureDatabaseSeededAsync()
+        {
+            // Seed database only once, thread-safe
+            if (!_isSeeded)
+            {
+                await _seedLock.WaitAsync();
+                try
+                {
+                    if (!_isSeeded)
+                    {
+                        using var scope = _scopeFactory.CreateScope();
+                        var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
+                        await initialiser.SeedAsync();
+                        _isSeeded = true;
+                    }
+                }
+                finally
+                {
+                    _seedLock.Release();
+                }
+            }
+        }
+
+        public async Task ResetDatabaseAsync()
         {
             try
             {
                 await _database.ResetAsync();
+                _isSeeded = false;
             }
             catch (Exception)
             {
+                // Swallow reset exceptions
             }
-
-            
         }
-       
-        public static async Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request)
+    }
+
+    // Base class for all integration tests
+    [Collection("Database Collection")]
+    public abstract class Testing
+    {
+        private readonly TestingFixture _fixture;
+        protected static IServiceScopeFactory _scopeFactory = null!;
+        protected static HttpClient _client = null!;
+        protected static IEncryptionService _encryptionService = null!;
+        protected static IApplicationDbContext _context = null!;
+
+        protected Testing(TestingFixture fixture)
+        {
+            _fixture = fixture;
+            _scopeFactory = fixture.ScopeFactory;
+            _client = fixture.Factory.CreateClient();
+            
+            // Create scoped services for this test instance
+            var scope = _scopeFactory.CreateScope();
+            _encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
+            _context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        }
+
+        protected async Task ResetState()
+        {
+            await _fixture.ResetDatabaseAsync();
+        }
+
+        protected static async Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request)
         {
             using var scope = _scopeFactory.CreateScope();
-
             var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
-
             return await mediator.Send(request);
         }
 
-        public static async Task SendAsync(IBaseRequest request)
+        protected static async Task SendAsync(IBaseRequest request)
         {
             using var scope = _scopeFactory.CreateScope();
-
             var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
-
             await mediator.Send(request);
         }
         
-        public static async Task<string> GetToken()
+        protected async Task<string> GetToken()
         {
-            await SeedDatabase();
+            // Ensure database is seeded once before getting token
+            await _fixture.EnsureDatabaseSeededAsync();
+            
             var request = new ApiRequest
             {
                 Method = HttpMethod.Post,
@@ -82,17 +144,10 @@ namespace Application.IntegrationTests.Setup
             var tokenVm = JsonConvert.DeserializeObject<TokenVm>(responseDto!.Result.ToString());
             return tokenVm!.Token;
         }
-        public static async Task SeedDatabase()
+        
+        protected async Task SeedDatabase()
         {
-            using var scope = _scopeFactory.CreateScope();
-            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
-            await initialiser.SeedAsync();
-        }
-
-        async Task IAsyncLifetime.DisposeAsync()
-        {
-            await _database.DisposeAsync();
-            await _factory.DisposeAsync();
+            await _fixture.EnsureDatabaseSeededAsync();
         }
     }
 }
