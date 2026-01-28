@@ -18,7 +18,7 @@ public class TestcontainersTestDatabase : ITestDatabase
 
     public TestcontainersTestDatabase()
     {
-        _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
+        _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04")
             .WithAutoRemove(true)
             .Build();
     }
@@ -43,12 +43,10 @@ public class TestcontainersTestDatabase : ITestDatabase
 
         var context = new ApplicationDbContext(options);
 
+        await context.Database.EnsureDeletedAsync();
         await context.Database.EnsureCreatedAsync();
 
-        _respawner = await Respawner.CreateAsync(_connection, new RespawnerOptions
-        {
-            TablesToIgnore = new Respawn.Graph.Table[] { "__EFMigrationsHistory" }
-        });
+        _respawner = await Respawner.CreateAsync(_connection);
 
     }
 
