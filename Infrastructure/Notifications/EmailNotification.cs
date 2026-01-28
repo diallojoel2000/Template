@@ -19,7 +19,7 @@ public class EmailNotification : IEmailNotification
     {
         if (string.IsNullOrEmpty(email))
         {
-            _logger.LogInformation("Email address is null or empty. Skipping email sending.");
+            _logger.LogError("Email address is null or empty. Skipping email sending.");
             return;
         }
         if (string.IsNullOrEmpty(subject))
@@ -70,6 +70,7 @@ public class EmailNotification : IEmailNotification
         try
         {
             await smtp.SendMailAsync(mailMessage);
+            _logger.LogInformation("Successfully sent email with to {Email} and subject {Subject}", email, subject);
         }
         catch (Exception ex)
         {
@@ -79,6 +80,11 @@ public class EmailNotification : IEmailNotification
     }
     private string GetMessageTemplate()
     {
-        return "<!DOCTYPE html>";
+        if(!File.Exists(_emailSettings.Template))
+        {
+            _logger.LogWarning("Email template file not found at {TemplatePath}. Using default template.", _emailSettings.Template);
+            return string.Empty;
+        }
+        return File.ReadAllText(_emailSettings.Template);
     }
 }
