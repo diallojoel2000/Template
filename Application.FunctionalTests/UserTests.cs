@@ -6,8 +6,12 @@ using Newtonsoft.Json;
 using System.Net;
 
 namespace Application.IntegrationTests;
-public class UserTests:Testing
+public class UserTests : Testing
 {
+    public UserTests(TestingFixture fixture) : base(fixture)
+    {
+    }
+
     [Theory]
     [MemberData(nameof(ValidPagesQueries))]
     public async Task CanGetUsers(GetPagedUsersQuery query)

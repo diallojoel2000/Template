@@ -12,6 +12,10 @@ namespace Application.IntegrationTests
 {
     public class SampleDatasControllerTests : Testing
     {
+        public SampleDatasControllerTests(TestingFixture fixture) : base(fixture)
+        {
+        }
+
         [Fact]
         public async Task CreateSampleEntity_ReturnsSuccess()
         {

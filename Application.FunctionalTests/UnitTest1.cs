@@ -7,8 +7,12 @@ using System.Text;
 
 namespace Application.IntegrationTests
 {
-    public class UnitTest1:Testing
+    public class UnitTest1 : Testing
     {
+        public UnitTest1(TestingFixture fixture) : base(fixture)
+        {
+        }
+
         //[Fact]
         //public async Task ShouldReturnValidationException()
         //{
