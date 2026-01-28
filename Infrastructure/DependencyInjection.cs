@@ -1,6 +1,7 @@
 ﻿using Application.Common.Interfaces;
 using Infrastructure.Identity;
 using Infrastructure.Interceptors;
+using Infrastructure.Notifications;
 using Infrastructure.Persistence;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -64,8 +65,8 @@ public static class DependencyInjection
         services.AddTransient<IIdentityService, IdentityService>();
         services.AddTransient<IIdentityRoleServices, IdentityRoleServices>();
         services.AddTransient<IEncryptionService, EncryptionService>();
-        
         services.AddTransient<IHttpRequestService, HttpRequestService>();
+        services.AddSingleton<IEmailNotification, EmailNotification>();
         
         services.AddAuthorization(options =>
              options.AddPolicy("CanPurge", policy => policy.RequireRole("Administrator")));

@@ -24,6 +24,7 @@ internal class HandleRefreshTokenCommand : IRequestHandler<RefreshTokenCommand, 
         {
             response.IsSuccess = false;
             response.DisplayMessage = "Username cannot be empty";
+            return response;
         }
         response = await _identityService.RefreshToken(_currentUser.Username, request.Token??"", cancellationToken);
         return response;

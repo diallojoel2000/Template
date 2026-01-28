@@ -70,15 +70,16 @@ public static class DependencyInjection
     public static IServiceCollection BindOptions(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtDetail>(configuration.GetSection("Jwt"));
-        
+        services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
+
         EncryptionDetails.ClientKey = configuration["EncryptionDetails:ClientKey"]??"";
         EncryptionDetails.ClientSalt = configuration["EncryptionDetails:ClientSalt"] ?? "";
         return services;
     }
     public static IServiceCollection OptionsPostConfiguration(this IServiceCollection services)
     {
-        
         services.AddOptionsValidation<JwtDetail, JwtDetailValidator>();
+        services.AddOptionsValidation<EmailSettings, EmailSettingsValidator>();
 
         return services;
     }
@@ -87,8 +88,8 @@ public static class DependencyInjection
     {
         var sp = services.BuildServiceProvider();
         _ = sp.GetRequiredService<IOptions<JwtDetail>>().Value;
-        
-        
+        _ = sp.GetRequiredService<IOptions<EmailSettings>>().Value;
+
         return services;
     }
 

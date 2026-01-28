@@ -29,7 +29,7 @@ public class MappingProfile : Profile
             var instance = Activator.CreateInstance(type);
 
             var methodInfo = type.GetMethod(mappingMethodName);
-            ParameterInfo[] parameters = methodInfo.GetParameters();
+            ParameterInfo[] parameters = methodInfo!.GetParameters();
             var args = new List<object>();
             args.Add(this);
             
