@@ -91,7 +91,11 @@ public class IdentityService : IIdentityService
 
                 var token = CreateToken(new ClaimsIdentity(claims));
                 
-                user.RefreshToken = GenerateRefreshToken();
+                var refreshToken = GenerateRefreshToken();
+                var tokenFamily = Guid.NewGuid().ToString(); // Create new token family
+                
+                user.RefreshToken = refreshToken;
+                user.RefreshTokenFamily = tokenFamily;
                 user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
                 user.LastLogin = _dateTime.Now;
 
@@ -99,9 +103,19 @@ public class IdentityService : IIdentityService
                 
                 response.Result = new TokenVm
                 {
-                    Token = token
+                    Token = token,
+                    RefreshToken = refreshToken
                 };
-                _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", user.RefreshToken);
+                
+                // Also set cookie for web clients (optional for them to use)
+                _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", refreshToken,
+                    new CookieOptions
+                    {
+                        HttpOnly = true,
+                        Secure = true,
+                        SameSite = SameSiteMode.Strict,
+                        Expires = user.RefreshTokenExpiryTime
+                    });
                 return response;
             }
             if (user.LockoutEnabled)
@@ -141,10 +155,22 @@ public class IdentityService : IIdentityService
         }
 
     }
-    public async Task<ResponseDto> RefreshToken(string username, string accessToken, CancellationToken cancellationToken)
+    public async Task<ResponseDto> RefreshToken(string username, string accessToken, string? refreshTokenFromBody, CancellationToken cancellationToken)
     {
-        var refreshToken = _httpContextAccessor.HttpContext?.Request?.Cookies["refreshToken"];
+        // Try to get refresh token from body first, fallback to cookie
+        var refreshToken = refreshTokenFromBody 
+            ?? _httpContextAccessor.HttpContext?.Request?.Cookies["refreshToken"];
+            
         var response = new ResponseDto();
+        
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            response.IsSuccess = false;
+            response.DisplayMessage = "Refresh token is required";
+            response.ErrorMessage = new List<string> { "Refresh token is required" };
+            return response;
+        }
+        
         var principal = GetPrincipalFromExpiredToken(accessToken);
         if (principal == null)
         {
@@ -153,9 +179,10 @@ public class IdentityService : IIdentityService
             response.ErrorMessage = new List<string> { response.DisplayMessage };
             return response;
         }
+        
         var user = await _userManager.FindByNameAsync(username);
 
-        if (user == null || user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= _dateTime.Now)
+        if (user == null || user.RefreshTokenExpiryTime <= _dateTime.Now)
         {
             response.IsSuccess = false;
             response.DisplayMessage = "Invalid access token or refresh token";
@@ -163,10 +190,31 @@ public class IdentityService : IIdentityService
             return response;
         }
 
+        // CRITICAL SECURITY: Detect refresh token reuse (possible token theft)
+        if (user.RefreshToken != refreshToken)
+        {
+            // Token doesn't match - could be reuse of old token (attack indicator)
+            _logger.LogWarning("Refresh token reuse detected for user {Username}. Possible token theft.", username);
+            
+            // Revoke all tokens for this user
+            user.RefreshToken = null;
+            user.RefreshTokenFamily = null;
+            user.RefreshTokenExpiryTime = null;
+            await _userManager.UpdateAsync(user);
+            
+            response.IsSuccess = false;
+            response.DisplayMessage = "Token reuse detected. Please login again for security.";
+            response.ErrorMessage = new List<string> { response.DisplayMessage };
+            return response;
+        }
+
+        // Token is valid - issue new tokens (ROTATION)
         var token = CreateToken(new ClaimsIdentity(principal.Claims.ToList()));
         var newRefreshToken = GenerateRefreshToken();
 
+        // Keep same token family (lineage tracking)
         user.RefreshToken = newRefreshToken;
+        // RefreshTokenFamily stays the same - tracking the lineage
         user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
         user.LastLogin = _dateTime.Now;
 
@@ -175,9 +223,19 @@ public class IdentityService : IIdentityService
         
         response.Result = new TokenVm
         {
-            Token = token
+            Token = token,
+            RefreshToken = newRefreshToken
         };
-        _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", user.RefreshToken);
+        
+        // Also set cookie for web clients
+        _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", newRefreshToken,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Strict,
+                Expires = user.RefreshTokenExpiryTime
+            });
         return response;
     }
     

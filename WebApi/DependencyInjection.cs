@@ -6,6 +6,8 @@ using WebApi.Filters;
 using WebApi.Services;
 using FluentValidation;
 using Microsoft.Extensions.Options;
+using NSwag;
+using NSwag.Generation.Processors.Security;
 
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -27,9 +29,7 @@ public static class DependencyInjection
         {
             options.Filters.Add<ApiExceptionFilterAttribute>();
         });
-
         
-        services.AddRazorPages();
         services.Configure<CookiePolicyOptions>(options =>
         {
             options.MinimumSameSitePolicy = SameSiteMode.None;
@@ -41,23 +41,21 @@ public static class DependencyInjection
         services.Configure<ApiBehaviorOptions>(options =>
             options.SuppressModelStateInvalidFilter = true);
 
-        services.AddEndpointsApiExplorer();
+        services.AddOpenApiDocument((configure, sp) =>
+        {
+           configure.Title = "Template API";
 
-        //services.AddOpenApiDocument((configure, sp) =>
-        //{
-        //    configure.Title = "Template API";
+           // Add JWT
+           configure.AddSecurity("JWT", Enumerable.Empty<string>(), new OpenApiSecurityScheme
+           {
+               Type = OpenApiSecuritySchemeType.Http,
+               Scheme = "bearer",
+               BearerFormat = "JWT",
+               Description = "Enter your JWT token"
+           });
 
-        //    // Add JWT
-        //    configure.AddSecurity("JWT", Enumerable.Empty<string>(), new OpenApiSecurityScheme
-        //    {
-        //        Type = OpenApiSecuritySchemeType.ApiKey,
-        //        Name = "Authorization",
-        //        In = OpenApiSecurityApiKeyLocation.Header,
-        //        Description = "Type into the textbox: Bearer {your JWT token}."
-        //    });
-
-        //    configure.OperationProcessors.Add(new AspNetCoreOperationSecurityScopeProcessor("JWT"));
-        //});
+           configure.OperationProcessors.Add(new AspNetCoreOperationSecurityScopeProcessor("JWT"));
+        });
 
         return services;
     }

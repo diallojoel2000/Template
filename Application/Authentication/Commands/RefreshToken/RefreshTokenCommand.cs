@@ -5,7 +5,8 @@ namespace Application.Authentication.Commands;
 
 public record RefreshTokenCommand:IRequest<ResponseDto>
 {
-    public string? Token { get; init; } 
+    public string? Token { get; init; }
+    public string? RefreshToken { get; init; }
 }
 internal class HandleRefreshTokenCommand : IRequestHandler<RefreshTokenCommand, ResponseDto>
 {
@@ -26,7 +27,7 @@ internal class HandleRefreshTokenCommand : IRequestHandler<RefreshTokenCommand, 
             response.DisplayMessage = "Username cannot be empty";
             return response;
         }
-        response = await _identityService.RefreshToken(_currentUser.Username, request.Token??"", cancellationToken);
+        response = await _identityService.RefreshToken(_currentUser.Username, request.Token??"", request.RefreshToken, cancellationToken);
         return response;
     }
 
