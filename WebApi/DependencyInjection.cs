@@ -6,6 +6,7 @@ using WebApi.Filters;
 using WebApi.Services;
 using FluentValidation;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -42,23 +43,23 @@ public static class DependencyInjection
             options.SuppressModelStateInvalidFilter = true);
 
         services.AddEndpointsApiExplorer();
-
-        //services.AddOpenApiDocument((configure, sp) =>
-        //{
-        //    configure.Title = "Template API";
-
-        //    // Add JWT
-        //    configure.AddSecurity("JWT", Enumerable.Empty<string>(), new OpenApiSecurityScheme
-        //    {
-        //        Type = OpenApiSecuritySchemeType.ApiKey,
-        //        Name = "Authorization",
-        //        In = OpenApiSecurityApiKeyLocation.Header,
-        //        Description = "Type into the textbox: Bearer {your JWT token}."
-        //    });
-
-        //    configure.OperationProcessors.Add(new AspNetCoreOperationSecurityScopeProcessor("JWT"));
-        //});
-
+        services.AddSwaggerGen(c =>
+        {
+            c.SwaggerDoc("v1", new OpenApiInfo { Title = "WebApi", Version = "v1" });
+            c.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "JWT Authorization header using the Bearer scheme.",
+                In = ParameterLocation.Header,
+                Name = "Authorization",
+            });
+            c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("bearer", document)] = new List<string>()
+            });
+        });
         return services;
     }
     public static IServiceCollection AddKeyVaultIfConfigured(this IServiceCollection services, ConfigurationManager configuration)
