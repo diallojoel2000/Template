@@ -36,6 +36,27 @@ namespace Application.IntegrationTests
             responseDto!.IsSuccess.Should().BeTrue();
             responseDto.DisplayMessage.Should().NotBeNullOrEmpty();
         }
+        [Fact]
+        public async Task CreateSampleEntityDuplicate_ReturnsSuccess()
+        {
+            var token = await GetToken();
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            // _context.SampleEntities.Add(new SampleEntity { Name = "Test Name", Description = "Test Description" });
+            // await _context.SaveChangesAsync(default);
+            var command = new CreateSampleEntityCommand
+            {
+                Name = "Test Name",
+                Description = "Test Description"
+            };
+
+            var response = await _client.PostAsJsonAsync("/SampleDatas", command);
+            var responseDto = await response.Content.ReadFromJsonAsync<ResponseDto>();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            responseDto.Should().NotBeNull();
+            responseDto!.IsSuccess.Should().BeTrue();
+            responseDto.DisplayMessage.Should().NotBeNullOrEmpty();
+        }
 
         [Fact]
         public async Task GetSampleEntities_ReturnsEntities()

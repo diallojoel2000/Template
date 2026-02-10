@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 namespace Application.IntegrationTests.Setup
 {
     [Collection("Database Collection")]
-    public abstract class Testing
+    public abstract class Testing : IAsyncLifetime
     {
         private readonly TestingFixture _fixture;
         protected static IServiceScopeFactory _scopeFactory = null!;
@@ -26,6 +26,18 @@ namespace Application.IntegrationTests.Setup
             var scope = _scopeFactory.CreateScope();
             _encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
             _context = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        }
+
+        public async Task InitializeAsync()
+        {
+            // Reset database before each test to ensure isolation
+            await ResetState();
+        }
+
+        public Task DisposeAsync()
+        {
+            // Cleanup after each test if needed
+            return Task.CompletedTask;
         }
 
         protected async Task ResetState()
