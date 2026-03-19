@@ -19,6 +19,6 @@ internal class GetSampleEntitiesPagedQueryHandler : IRequestHandler<GetSampleEnt
     }
     public async Task<PaginatedList<SampleEntityDto>> Handle(GetSampleEntitiesPagedQuery request, CancellationToken cancellationToken)
     {
-        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.ConfigurationProvider).PaginatedListAsync(request.PageNumber, request.PageSize);
+        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);
     }
 }

@@ -1,14 +1,15 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Mappings;
 using Domain.Entities;
+using Mapster;
 
 namespace Application.Roles.Queries;
-public class AppRoleVm : IMapFrom<AppRole>
+public class AppRoleVm : IMapFromType<AppRole>
 {
     public long Id { get; set; }
     public string Name { get; set; } = null!;
-    public void Mapping(Profile profile, IEncryptionService encryptionService)
+    public void Mapping(TypeAdapterConfig config, IEncryptionService encryptionService)
     {
-        profile.CreateMap<AppRole, AppRoleVm>();
+        config.NewConfig<AppRole, AppRoleVm>();
     }
 }

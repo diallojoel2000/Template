@@ -13,6 +13,6 @@ internal class GetSampleEntitiesQueryHandler : IRequestHandler<GetSampleEntities
     }
     public async Task<List<SampleEntityDto>> Handle(GetSampleEntitiesQuery request, CancellationToken cancellationToken)
     {
-        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken);
+        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.Config).ToListAsync(cancellationToken);
     }
 }

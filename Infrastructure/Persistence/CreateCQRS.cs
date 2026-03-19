@@ -384,6 +384,7 @@ namespace Infrastructure.Persistence
             builder.AppendLine("using Application.Common.Interfaces;");
             builder.AppendLine("using Application.Common.Mappings;");
             builder.AppendLine("using Domain.Entities;");
+            builder.AppendLine("using Mapster;");
             builder.AppendLine();
             builder.AppendLine($"namespace Application.{entity.Name.Pluralize()}.Queries;");
             builder.AppendLine();
@@ -401,10 +402,10 @@ namespace Infrastructure.Persistence
             }
 
             builder.AppendLine();
-            builder.AppendLine("\tpublic void Mapping(Profile profile, IEncryptionService encryptionService)");
+            builder.AppendLine("\tpublic void Mapping(TypeAdapterConfig config, IEncryptionService encryptionService)");
             builder.AppendLine("\t{");
             builder.AppendLine($"\t\tprofile.CreateMap<{entity.Name}, {className}>()");
-            builder.AppendLine("\t\t\t.ForMember(m => m.Id, opt => opt.MapFrom(s => encryptionService.UrlSafeEncryptAes(s.Id.ToString())));");
+            builder.AppendLine("\t\t\t.Map(m => m.Id, s => encryptionService.UrlSafeEncryptAes(s.Id.ToString()));");
             builder.AppendLine("\t}");
             builder.AppendLine("}");
 
@@ -441,7 +442,7 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine($"\tpublic async Task<List<{dtoName}>> Handle({className} request, CancellationToken cancellationToken)");
             builder.AppendLine("\t{");
-            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken);");
+            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).ToListAsync(cancellationToken);");
             builder.AppendLine("\t}");
             builder.AppendLine("}");
 
@@ -528,7 +529,7 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine($"\tpublic async Task<PaginatedList<{dtoName}>> Handle({className} request, CancellationToken cancellationToken)");
             builder.AppendLine("\t{");
-            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.ConfigurationProvider).PaginatedListAsync(request.PageNumber, request.PageSize);");
+            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);");
             builder.AppendLine("\t}");
             builder.AppendLine("}");
 

@@ -1,5 +1,5 @@
-﻿global using AutoMapper;
-global using AutoMapper.QueryableExtensions;
+﻿global using MapsterMapper;
+global using Application.Common.Mappings;
 global using Microsoft.EntityFrameworkCore;
 //global using FluentValidation;
 global using MediatR;
