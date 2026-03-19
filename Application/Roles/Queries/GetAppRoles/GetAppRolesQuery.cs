@@ -1,5 +1,6 @@
 ﻿using Application.Common.Interfaces;
 
+
 namespace Application.Roles.Queries.GetRoles;
 public record GetAppRolesQuery : IRequest<List<AppRoleVm>>;
 
@@ -14,6 +15,6 @@ public class GetRolesQueryHandler : IRequestHandler<GetAppRolesQuery, List<AppRo
     }
     public async Task<List<AppRoleVm>> Handle(GetAppRolesQuery request, CancellationToken cancellationToken)
     {
-        return await _context.AppRoles.ProjectTo<AppRoleVm>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken);
+        return await _context.AppRoles.ProjectTo<AppRoleVm>(_mapper.Config).ToListAsync(cancellationToken);
     }
 }

@@ -209,7 +209,7 @@ internal class GetCustomersQueryHandler : IRequestHandler<GetCustomersQuery, Lis
 
     public async Task<List<CustomerDto>> Handle(GetCustomersQuery request, CancellationToken cancellationToken)
     {
-        return await _context.Customers.ProjectTo<CustomerDto>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken);
+        return await _context.Customers.ProjectTo<CustomerDto>(_mapper.Config).ToListAsync(cancellationToken);
     }
 }
 ```

@@ -2,6 +2,7 @@
 using Application.Common.Mappings;
 using Application.Common.Models;
 using Domain.Entities;
+using Mapster;
 
 
 namespace Application.Roles.Queries;
@@ -12,15 +13,15 @@ public class RoleMatrix
     public List<RoleMapping> RoleMappings { get; set; } = new List<RoleMapping>();
 }
 
-public class RoleMapping:IMapFrom<AppRolePermission>
+public class RoleMapping:IMapFromType<AppRolePermission>
 {
     public long RoleId { get; set; }
     public string? PermissionId { get; set; }
 
-    public void Mapping(Profile profile, IEncryptionService encryptionService)
+    public void Mapping(TypeAdapterConfig config, IEncryptionService encryptionService)
     {
-        profile.CreateMap<AppRolePermission, RoleMapping>()
-            .ForMember(m => m.RoleId, opt => opt.MapFrom(s => s.AppRoleId));
+        config.NewConfig<AppRolePermission, RoleMapping>()
+            .Map(m => m.RoleId, s => s.AppRoleId);
 
     }
 }

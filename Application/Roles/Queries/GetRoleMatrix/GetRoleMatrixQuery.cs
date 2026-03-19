@@ -20,9 +20,9 @@ internal class GetRoleMatrixQueryHandler : IRequestHandler<GetRoleMatrixQuery, R
     {
         return new RoleMatrix
         {
-            Roles = await _context.AppRoles.ProjectTo<AppRoleVm>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken),
+            Roles = await _context.AppRoles.ProjectTo<AppRoleVm>(_mapper.Config).ToListAsync(cancellationToken),
             Permissions = await _roleServices.GetRoles(cancellationToken),
-            RoleMappings = await _context.AppRolePermissions.ProjectTo<RoleMapping>(_mapper.ConfigurationProvider).ToListAsync(cancellationToken),
+            RoleMappings = await _context.AppRolePermissions.ProjectTo<RoleMapping>(_mapper.Config).ToListAsync(cancellationToken),
         };
     }
 }

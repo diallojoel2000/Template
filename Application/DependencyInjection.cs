@@ -1,7 +1,7 @@
 ﻿using Application.Common.Behaviours;
 using Application.Common.Interfaces;
-using Application.Common.Mappings;
 using FluentValidation;
+using Mapster;
 using System.Reflection;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -10,12 +10,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        //services.AddAutoMapper(Assembly.GetExecutingAssembly());
-        var sp = services.BuildServiceProvider();
-        services.AddAutoMapper(cfg =>
-        {
-            cfg.AddProfile(new MappingProfile(sp.GetRequiredService<IEncryptionService>()));
+        services.AddScoped(sp => {
+            var config = new TypeAdapterConfig();
+            config.ApplyMappingsFromAssembly(Assembly.GetExecutingAssembly(), sp.GetRequiredService<IEncryptionService>());
+            config.Compile();
+            return config;
         });
+        services.AddScoped<IMapper, ServiceMapper>();
 
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
