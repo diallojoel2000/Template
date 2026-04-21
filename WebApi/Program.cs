@@ -61,7 +61,10 @@ try
             ;
         });
     });
-
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    });
     var app = builder.Build();
 
     // Configure the HTTP request pipeline.
@@ -72,17 +75,15 @@ try
     }
     else
     {
-        app.UseForwardedHeaders(new ForwardedHeadersOptions
-        {
-            ForwardedHeaders = ForwardedHeaders.XForwardedProto
-        });
+        app.UseForwardedHeaders();
         app.UseHsts();
         await app.InitialiseDatabaseAsync();
     }
+    app.UseHttpsRedirection();
     app.UseCors("AllowAll");
     app.UseHealthChecks("/health");
     
-    app.UseHttpsRedirection();
+    
     app.UseAuthentication();
     app.UseAuthorization();
     app.UseCookiePolicy();
