@@ -1,0 +1,21 @@
+name: Renovate
+on:
+  schedule:
+    # Runs at 8:00 AM every week
+    - cron: '0 8 * * 1'
+  workflow_dispatch: # Allows you to run it manually
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      
+      - name: Self-hosted Renovate
+        uses: renovatebot/github-action@v40.1.11
+        env:
+          # Use the default GitHub token to create PRs
+          RENOVATE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Automatically runs on the repository it is hosted in
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
