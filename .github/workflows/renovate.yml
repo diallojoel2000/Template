@@ -1,7 +1,7 @@
 name: Renovate
 on:
   schedule:
-    - cron: '0 8 * * 1'
+    - cron: "0 8 * * 1"
   workflow_dispatch:
 
 jobs:
@@ -9,10 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      
+        uses: actions/checkout@v7
+
       - name: Self-hosted Renovate
-        uses: renovatebot/github-action@v40.1.11
+        uses: renovatebot/github-action@v46.1.16
         env:
           # Use your new PAT instead of the default token
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_PAT }}
