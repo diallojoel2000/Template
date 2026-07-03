@@ -3,6 +3,16 @@
   "extends": [
     "config:recommended"
   ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "matchPackageNames": ["*"],
+      "enabled": false
+    }
+  ],
   "minimumReleaseAge": "7 days",
   "ignoreDeps": [
     "FluentAssertions",
