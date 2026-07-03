@@ -5,17 +5,13 @@
   ],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "enabled": true
+    "enabled": true,
+    "minimumReleaseAge": "0 days"
   },
-  "packageRules": [
-    {
-      "matchPackageNames": ["*"],
-      "enabled": false
-    }
-  ],
   "minimumReleaseAge": "7 days",
   "ignoreDeps": [
     "FluentAssertions",
     "MediatR"
-  ]
+  ],
+  "gitAuthor": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
 }
