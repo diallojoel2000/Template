@@ -1,7 +1,6 @@
 ﻿using Application.Authentication.Commands;
 using Application.Common.Models;
 using Application.IntegrationTests.Setup;
-using Azure;
 using FluentAssertions;
 using Newtonsoft.Json;
 using System.Net;
