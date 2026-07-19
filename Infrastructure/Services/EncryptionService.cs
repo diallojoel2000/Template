@@ -46,16 +46,24 @@ public class EncryptionService : IEncryptionService
     }
     public bool IsValidId(string modelId)
     {
-        long id = 0;
-        long.TryParse(UrlSafeDecryptAes(modelId), out id);
-        if (id == 0)
+        try
+        {
+            long id = 0;
+            long.TryParse(UrlSafeDecryptAes(modelId), out id);
+            if (id == 0)
+            {
+                return false;
+            }
+            else
+            {
+                return true;
+            }
+        }
+        catch(Exception)
         {
             return false;
         }
-        else
-        {
-            return true;
-        }
+        
     }
     public long GetDecryptedId(string modelId)
     {
