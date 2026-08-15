@@ -404,7 +404,7 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine("\tpublic void Mapping(TypeAdapterConfig config, IEncryptionService encryptionService)");
             builder.AppendLine("\t{");
-            builder.AppendLine($"\t\tprofile.CreateMap<{entity.Name}, {className}>()");
+            builder.AppendLine($"\t\tconfig.NewConfig<{entity.Name}, {className}>()");
             builder.AppendLine("\t\t\t.Map(m => m.Id, s => encryptionService.UrlSafeEncryptAes(s.Id.ToString()));");
             builder.AppendLine("\t}");
             builder.AppendLine("}");
