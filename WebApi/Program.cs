@@ -46,15 +46,15 @@ try
     builder.Services.TriggerConfigurationValidation();
 
     // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-    
-        
-    builder.Services.AddCors(option => 
+
+
+    builder.Services.AddCors(option =>
     {
         var origins = builder.Configuration.GetSection("AllowedCorsOrigin").Get<string[]>();
         option.AddPolicy("AllowAll", builder =>
         {
             builder
-            .WithOrigins(origins?? [""])
+            .WithOrigins(origins ?? [""])
             .AllowAnyMethod()
             .AllowAnyHeader()
             .AllowCredentials()
@@ -77,13 +77,17 @@ try
     {
         app.UseForwardedHeaders();
         app.UseHsts();
+
+    }
+    if (!app.Environment.IsEnvironment("Test"))
+    {
         await app.InitialiseDatabaseAsync();
     }
     app.UseHttpsRedirection();
     app.UseCors("AllowAll");
     app.UseHealthChecks("/health");
-    
-    
+
+
     app.UseAuthentication();
     app.UseAuthorization();
     app.UseCookiePolicy();
@@ -91,9 +95,9 @@ try
     app.MapControllers();
     Log.Information("Application has started");
     app.Run();
-    
+
 }
-catch(Exception ex) when (ex is not HostAbortedException)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
 }
