@@ -29,7 +29,7 @@ public static class DependencyInjection
             options.Filters.Add<ApiExceptionFilterAttribute>();
         });
 
-        
+
         services.AddRazorPages();
         services.Configure<CookiePolicyOptions>(options =>
         {
@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(c =>
         {
+            c.CustomSchemaIds(type => type.FullName?.Replace("+", "."));
             c.SwaggerDoc("v1", new OpenApiInfo { Title = "WebApi", Version = "v1" });
             c.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
             {
@@ -73,7 +74,7 @@ public static class DependencyInjection
         services.Configure<JwtDetail>(configuration.GetSection("Jwt"));
         services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
 
-        EncryptionDetails.ClientKey = configuration["EncryptionDetails:ClientKey"]??"";
+        EncryptionDetails.ClientKey = configuration["EncryptionDetails:ClientKey"] ?? "";
         EncryptionDetails.ClientSalt = configuration["EncryptionDetails:ClientSalt"] ?? "";
         return services;
     }
