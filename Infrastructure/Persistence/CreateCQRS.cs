@@ -388,7 +388,7 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine($"namespace Application.{entity.Name.Pluralize()}.Queries;");
             builder.AppendLine();
-            builder.AppendLine($"public class {className} : IMapFrom<{entity.Name}>");
+            builder.AppendLine($"public class {className} : IMapFromType<{entity.Name}>");
             builder.AppendLine("{");
             builder.AppendLine("\tpublic string Id { get; set; } = null!;");
 
