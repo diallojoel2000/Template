@@ -1,4 +1,5 @@
 using Domain.Common;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using System.Text;
 
@@ -38,6 +39,20 @@ namespace Infrastructure.Persistence
         {
             var baseType = TypeMap(property.ClrType.Name);
             return property.IsNullable && baseType != "string" ? $"{baseType}?" : baseType;
+        }
+
+        private static string GetOptionalNullableType(IProperty property)
+        {
+            var baseType = TypeMap(property.ClrType.Name);
+            if (baseType == "Nullable`1")
+            {
+                var underlyingType = Nullable.GetUnderlyingType(property.ClrType);
+                if (underlyingType != null)
+                {
+                    baseType = TypeMap(underlyingType.Name);
+                }
+            }
+            return baseType.EndsWith("?") ? baseType : $"{baseType}?";
         }
 
         private static bool IsAuditableEntity(string propName)
@@ -421,13 +436,30 @@ namespace Infrastructure.Persistence
 
             var className = $"Get{entity.Name.Pluralize()}Query";
             var dtoName = $"{entity.Name}Dto";
+            var foreignKeys = properties.Where(p => p.IsForeignKey()).ToList();
             var builder = new StringBuilder();
 
             builder.AppendLine("using Application.Common.Interfaces;");
             builder.AppendLine();
             builder.AppendLine($"namespace Application.{entity.Name.Pluralize()}.Queries;");
             builder.AppendLine();
-            builder.AppendLine($"public record {className} : IRequest<List<{dtoName}>>;");
+
+            if (foreignKeys.Any())
+            {
+                builder.AppendLine($"public record {className} : IRequest<List<{dtoName}>>");
+                builder.AppendLine("{");
+                foreach (var fk in foreignKeys)
+                {
+                    var fkType = GetOptionalNullableType(fk);
+                    builder.AppendLine($"\tpublic {fkType} {fk.Name} {{ get; init; }}");
+                }
+                builder.AppendLine("}");
+            }
+            else
+            {
+                builder.AppendLine($"public record {className} : IRequest<List<{dtoName}>>;");
+            }
+
             builder.AppendLine();
             builder.AppendLine($"internal class {className}Handler : IRequestHandler<{className}, List<{dtoName}>>");
             builder.AppendLine("{");
@@ -442,7 +474,26 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine($"\tpublic async Task<List<{dtoName}>> Handle({className} request, CancellationToken cancellationToken)");
             builder.AppendLine("\t{");
-            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).ToListAsync(cancellationToken);");
+
+            if (foreignKeys.Any())
+            {
+                builder.AppendLine($"\t\tvar query = _context.{entity.Name.Pluralize()}.AsQueryable();");
+                builder.AppendLine();
+                foreach (var fk in foreignKeys)
+                {
+                    builder.AppendLine($"\t\tif (request.{fk.Name} != null)");
+                    builder.AppendLine("\t\t{");
+                    builder.AppendLine($"\t\t\tquery = query.Where(x => x.{fk.Name} == request.{fk.Name});");
+                    builder.AppendLine("\t\t}");
+                    builder.AppendLine();
+                }
+                builder.AppendLine($"\t\treturn await query.ProjectTo<{dtoName}>(_mapper.Config).ToListAsync(cancellationToken);");
+            }
+            else
+            {
+                builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).ToListAsync(cancellationToken);");
+            }
+
             builder.AppendLine("\t}");
             builder.AppendLine("}");
 
@@ -502,6 +553,7 @@ namespace Infrastructure.Persistence
 
             var className = $"Get{entity.Name.Pluralize()}PagedQuery";
             var dtoName = $"{entity.Name}Dto";
+            var foreignKeys = properties.Where(p => p.IsForeignKey()).ToList();
             var builder = new StringBuilder();
 
             builder.AppendLine("using Application.Common.Interfaces;");
@@ -514,6 +566,13 @@ namespace Infrastructure.Persistence
             builder.AppendLine("{");
             builder.AppendLine("\tpublic int PageNumber { get; init; } = 1;");
             builder.AppendLine("\tpublic int PageSize { get; init; } = 10;");
+
+            foreach (var fk in foreignKeys)
+            {
+                var fkType = GetOptionalNullableType(fk);
+                builder.AppendLine($"\tpublic {fkType} {fk.Name} {{ get; init; }}");
+            }
+
             builder.AppendLine("}");
             builder.AppendLine();
             builder.AppendLine($"internal class {className}Handler : IRequestHandler<{className}, PaginatedList<{dtoName}>>");
@@ -529,7 +588,26 @@ namespace Infrastructure.Persistence
             builder.AppendLine();
             builder.AppendLine($"\tpublic async Task<PaginatedList<{dtoName}>> Handle({className} request, CancellationToken cancellationToken)");
             builder.AppendLine("\t{");
-            builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);");
+
+            if (foreignKeys.Any())
+            {
+                builder.AppendLine($"\t\tvar query = _context.{entity.Name.Pluralize()}.AsQueryable();");
+                builder.AppendLine();
+                foreach (var fk in foreignKeys)
+                {
+                    builder.AppendLine($"\t\tif (request.{fk.Name} != null)");
+                    builder.AppendLine("\t\t{");
+                    builder.AppendLine($"\t\t\tquery = query.Where(x => x.{fk.Name} == request.{fk.Name});");
+                    builder.AppendLine("\t\t}");
+                    builder.AppendLine();
+                }
+                builder.AppendLine($"\t\treturn await query.ProjectTo<{dtoName}>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);");
+            }
+            else
+            {
+                builder.AppendLine($"\t\treturn await _context.{entity.Name.Pluralize()}.ProjectTo<{dtoName}>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);");
+            }
+
             builder.AppendLine("\t}");
             builder.AppendLine("}");
 
