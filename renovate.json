@@ -19,9 +19,6 @@
     "FluentAssertions",
     "MediatR"
   ],
-  "schedule": [
-    "before 6am on monday"
-  ],
   "packageRules": [
     {
       "description": "Automerge non-major updates",

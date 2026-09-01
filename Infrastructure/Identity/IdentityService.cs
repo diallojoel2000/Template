@@ -1,6 +1,7 @@
 ﻿using Application.Common.Interfaces;
 using Application.Common.Mappings;
 using Application.Common.Models;
+using Application.Users;
 using LinqKit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -29,12 +30,15 @@ public class IdentityService : IIdentityService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly JwtDetail _jwt;
     private readonly ILogger<IdentityService> _logger;
+    private readonly IApplicationDbContext _context;
+    private readonly IIdentityRoleServices _identityRoleServices;
+    private readonly IEncryptionService _encryptionService;
 
     public IdentityService(
         UserManager<ApplicationUser> userManager,
         IUserClaimsPrincipalFactory<ApplicationUser> userClaimsPrincipalFactory,
-        IAuthorizationService authorizationService, IDateTime dateTime, 
-        IHttpContextAccessor httpContextAccessor, IOptions<JwtDetail> jwt, ILogger<IdentityService> logger)
+        IAuthorizationService authorizationService, IDateTime dateTime,
+        IHttpContextAccessor httpContextAccessor, IOptions<JwtDetail> jwt, ILogger<IdentityService> logger, IApplicationDbContext context, IIdentityRoleServices identityRoleServices, IEncryptionService encryptionService)
     {
         _userManager = userManager;
         _userClaimsPrincipalFactory = userClaimsPrincipalFactory;
@@ -43,6 +47,9 @@ public class IdentityService : IIdentityService
         _httpContextAccessor = httpContextAccessor;
         _jwt = jwt.Value;
         _logger = logger;
+        _context = context;
+        _identityRoleServices = identityRoleServices;
+        _encryptionService = encryptionService;
     }
 
     public async Task<string?> GetUserNameAsync(string userId)
@@ -56,17 +63,20 @@ public class IdentityService : IIdentityService
         try
         {
             var response = new ResponseDto<TokenVm>();
+            var user = await _userManager.FindByNameAsync(username);
+            if (user != null)
+            {
+                var result = await _userManager.CheckPasswordAsync(user, password);
+                if (!result)
+                {
+                    response.IsSuccess = false;
+                    response.DisplayMessage = "Invalid credentials";
+                    response.ErrorMessage = new List<string> { response.DisplayMessage };
+                    return response;
+                }
 
-            var user = await _userManager.Users.FirstOrDefaultAsync(m => m.UserName!.ToLower() == username.ToLower());
-            if (user == null)
-            {
-                response.IsSuccess = false;
-                response.DisplayMessage = "Invalid username or password";
-                response.ErrorMessage = new List<string> { response.DisplayMessage };
-                return response;
-            }
-            if (await _userManager.CheckPasswordAsync(user, password))
-            {
+                await _userManager.ResetAccessFailedCountAsync(user);
+
                 if (await _userManager.IsLockedOutAsync(user))
                 {
                     response.IsSuccess = false;
@@ -74,29 +84,32 @@ public class IdentityService : IIdentityService
                     response.ErrorMessage = new List<string> { response.DisplayMessage };
                     return response;
                 }
-                
-                await _userManager.ResetAccessFailedCountAsync(user);
-                var roles = await _userManager.GetRolesAsync(user);
+
+                var appRolePermissions = await _context.AppRolePermissions.Where(m => m.AppRoleId == user.AppRoleId).ToListAsync();
+                var permissions = await _identityRoleServices.GetRoles(default);
                 var claims = new List<Claim>();
-                foreach (var role in roles)
+                foreach (var appRolePermission in appRolePermissions)
                 {
-                    claims.Add(new Claim(ClaimTypes.Role, role));
+                    var permission = permissions.FirstOrDefault(m => m.Id == appRolePermission.PermissionId);
+                    if (permission != null && !string.IsNullOrWhiteSpace(permission.Name))
+                        claims.Add(new Claim(ClaimTypes.Role, permission.Name));
                 }
-                
+
                 claims.Add(new Claim("Username", user.UserName));
                 claims.Add(new Claim(JwtRegisteredClaimNames.Sub, user.Id));
                 claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""));
                 claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
                 claims.Add(new Claim("Fullname", user.FullName));
+                claims.Add(new Claim("AppRole", user.AppRoleName ?? ""));
 
                 var token = CreateToken(new ClaimsIdentity(claims));
-                
+
                 user.RefreshToken = GenerateRefreshToken();
                 user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
                 user.LastLogin = _dateTime.Now;
 
                 await _userManager.UpdateAsync(user);
-                
+
                 response.Result = new TokenVm
                 {
                     Token = token
@@ -153,6 +166,13 @@ public class IdentityService : IIdentityService
             response.ErrorMessage = new List<string> { response.DisplayMessage };
             return response;
         }
+        if (string.IsNullOrEmpty(username))
+        {
+            username = principal.FindFirst("Username")?.Value
+                    ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? principal.FindFirst(ClaimTypes.Name)?.Value
+                    ?? "";
+        }
         var user = await _userManager.FindByNameAsync(username);
 
         if (user == null || user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= _dateTime.Now)
@@ -172,7 +192,7 @@ public class IdentityService : IIdentityService
 
         await _userManager.UpdateAsync(user);
 
-        
+
         response.Result = new TokenVm
         {
             Token = token
@@ -180,14 +200,16 @@ public class IdentityService : IIdentityService
         _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", user.RefreshToken);
         return response;
     }
-    
-    public async Task<(Result Result, string UserId)> CreateUserAsync(string fullName, string userName,string email, string password)
+
+    public async Task<(Result Result, string UserId)> CreateUserAsync(string fullName, string userName, string email, string password, long appRoleId, string appRoleName, long organizationId = 0, string organizationName = "")
     {
         var user = new ApplicationUser
         {
             UserName = userName,
             Email = email,
             FullName = fullName,
+            AppRoleId = appRoleId,
+            AppRoleName = appRoleName,
         };
 
         var result = await _userManager.CreateAsync(user, password);
@@ -208,7 +230,7 @@ public class IdentityService : IIdentityService
         var code = await _userManager.GeneratePasswordResetTokenAsync(user);
 
         var rnd = new Random();
-        var password = $"{Nanoid.Generate(size: 8)}{rnd.Next(1,9)}%";
+        var password = $"{Nanoid.Generate(size: 8)}{rnd.Next(1, 9)}%";
         var result = await _userManager.ResetPasswordAsync(user, code, password);
         if (result.Succeeded)
         {
@@ -274,12 +296,31 @@ public class IdentityService : IIdentityService
         return user != null ? await DeleteUserAsync(user) : Result.Success();
     }
 
-    public async Task<ResponseDto> GetUsers(int pageNumber, int pageSize, string search)
+    public async Task<ResponseDto> GetUsers(int pageNumber, int pageSize, string search, string? appRoleId = null, string? organizationId = null)
     {
-        //var where = BuildDynamicWhereClause(search);
-        var where = BuildDynamicWhereClause<ApplicationUser>(search, "FullName","Email", "UserName");
-        var result = await _userManager.Users.Where(where).OrderBy(m => m.Id)
-            .PaginatedListAsync(pageNumber, pageSize);
+        var where = BuildDynamicWhereClause<ApplicationUser>(search, "FullName", "Email", "UserName");
+        var query = _userManager.Users.AsNoTracking().Where(where);
+
+        if (!string.IsNullOrEmpty(appRoleId))
+        {
+            var decAppRoleId = _encryptionService.GetDecryptedId(appRoleId);
+            query = query.Where(u => u.AppRoleId == decAppRoleId);
+        }
+
+        var selectedQuery = query.OrderBy(m => m.Id)
+            .Select(u => new UsersVm
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                Email = u.Email ?? "",
+                UserName = u.UserName ?? "",
+                AccessFailedCount = u.AccessFailedCount,
+                AppRoleId = u.AppRoleId,
+                AppRoleName = u.AppRoleName,
+                LastLogin = u.LastLogin
+            });
+
+        var result = await selectedQuery.PaginatedListAsync(pageNumber, pageSize);
         return new ResponseDto
         {
             Result = JsonConvert.SerializeObject(result),
@@ -289,7 +330,7 @@ public class IdentityService : IIdentityService
     #region Private Methods
     private Expression<Func<ApplicationUser, bool>> BuildDynamicWhereClause(string searchValue)
     {
-        var predicate = PredicateBuilder.New<ApplicationUser>(true); 
+        var predicate = PredicateBuilder.New<ApplicationUser>(true);
         if (string.IsNullOrWhiteSpace(searchValue) == false)
         {
             var searchTerms = searchValue.Split(' ').ToList().ConvertAll(x => x.ToLower());
@@ -385,7 +426,7 @@ public class IdentityService : IIdentityService
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key)),
             ValidateIssuer = true,
             ValidateAudience = true,
-            ValidateLifetime = true,
+            ValidateLifetime = false,
             ValidateIssuerSigningKey = true
         };
 

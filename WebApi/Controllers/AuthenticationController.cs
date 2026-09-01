@@ -17,6 +17,7 @@ public class AuthenticationController : ApiControllerBase
         return Ok(response);
     }
 
+    [AllowAnonymous]
     [HttpPost]
     [Route("Logout")]
     public IActionResult Logout()
@@ -25,13 +26,21 @@ public class AuthenticationController : ApiControllerBase
         return Ok();
     }
 
+    [AllowAnonymous]
     [HttpPost]
     [Route("RefreshToken")]
     public async Task<ActionResult<ResponseDto>> RefreshToken()
     {
         var token = await HttpContext.GetTokenAsync("access_token");
-        var response = await Mediator.Send(new RefreshTokenCommand { Token= token });
+        if (string.IsNullOrEmpty(token))
+        {
+            var authHeader = Request.Headers["Authorization"].ToString();
+            if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                token = authHeader.Substring("Bearer ".Length).Trim();
+            }
+        }
+        var response = await Mediator.Send(new RefreshTokenCommand { Token = token });
         return Ok(response);
     }
-   
 }

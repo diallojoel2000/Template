@@ -19,18 +19,21 @@ public class TestcontainersTestDatabase : ITestDatabase
     public TestcontainersTestDatabase()
     {
         _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04")
-            .WithAutoRemove(true)
-            .Build();
+        .WithTmpfsMount("/var/opt/mssql/data")
+        .WithAutoRemove(true)
+        .Build();
     }
 
     public async Task InitialiseAsync()
     {
         await _container.StartAsync();
         await _container.ExecScriptAsync($"CREATE DATABASE {DatabaseName}");
+
         var builder = new SqlConnectionStringBuilder(_container.GetConnectionString())
         {
             InitialCatalog = DatabaseName,
-            MultipleActiveResultSets = true
+            MultipleActiveResultSets = true,
+            TrustServerCertificate = true // Prevents SSL negotiation delays
         };
         _connectionString = builder.ConnectionString;
 
@@ -41,23 +44,23 @@ public class TestcontainersTestDatabase : ITestDatabase
             .UseSqlServer(_connectionString)
             .Options;
 
-        var context = new ApplicationDbContext(options);
+        using var context = new ApplicationDbContext(options);
 
-        await context.Database.EnsureDeletedAsync();
+        // 2. Removed EnsureDeletedAsync() - it's a fresh container!
         await context.Database.EnsureCreatedAsync();
 
-        _respawner = await Respawner.CreateAsync(_connection);
-
+        // Respawn configuration (Opt-out of system tables if needed)
+        _respawner = await Respawner.CreateAsync(_connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer
+        });
     }
 
-    public DbConnection GetConnection()
-    {
-        return _connection;
-    }
+    public DbConnection GetConnection() => _connection;
 
     public async Task ResetAsync()
     {
-        if(_connection.State != System.Data.ConnectionState.Open)
+        if (_connection.State != System.Data.ConnectionState.Open)
         {
             await _connection.OpenAsync();
         }

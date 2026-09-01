@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 
 
 namespace Infrastructure.Persistence;
+
 public static class InitialiserExtensions
 {
     public static async Task InitialiseDatabaseAsync(this WebApplication app)
@@ -66,31 +67,48 @@ public static class InitialiserExtensions
         {
             //CreateApplicationClasses();
             //CreateAllCQRSClasses();
-            
-            // Default roles
-            var manageUserRole = new IdentityRole("ManageUsers");
-            var manageRole = new IdentityRole("ManageRoles");
 
-            if (_roleManager.Roles.All(r => r.Name != manageUserRole.Name))
+            var usersManage = new IdentityRole("users.manage");
+            var rolesManage = new IdentityRole("roles.manage");
+            var usersView = new IdentityRole("users.view");
+            var rolesView = new IdentityRole("roles.view");
+
+            if (!_roleManager.Roles.Any())
             {
-                await _roleManager.CreateAsync(manageUserRole);
+                await _roleManager.CreateAsync(usersManage);
+                await _roleManager.CreateAsync(rolesManage);
+                await _roleManager.CreateAsync(usersView);
+                await _roleManager.CreateAsync(rolesView);
             }
-            if (_roleManager.Roles.All(r => r.Name != manageRole.Name))
+
+            var adminRole = new AppRole { Name = "Administrator" };
+            if (!_context.AppRoles.Any())
             {
-                await _roleManager.CreateAsync(manageRole);
+                await _context.AppRoles.AddAsync(adminRole);
+                await _context.SaveChangesAsync();
+            }
+
+            var appRolePermissions = new List<AppRolePermission>
+            {
+                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = usersManage.Id },
+                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = rolesManage.Id },
+                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = usersView.Id },
+                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = rolesView.Id }
+            };
+
+            if (!_context.AppRolePermissions.Any())
+            {
+                await _context.AppRolePermissions.AddRangeAsync(appRolePermissions);
+                await _context.SaveChangesAsync();
             }
 
             // Default users
-            var administrator = new ApplicationUser {FullName="John Doe", UserName = "admin@localhost", Email = "admin@localhost" };
+            var administrator = new ApplicationUser { FullName = "John Doe", UserName = "admin@localhost", Email = "admin@localhost", AppRoleId = adminRole.Id, AppRoleName = adminRole.Name };
+
 
             if (_userManager.Users.All(u => u.UserName != administrator.UserName))
             {
                 await _userManager.CreateAsync(administrator, "Administrator1!");
-                if (!string.IsNullOrWhiteSpace(manageUserRole.Name) && !string.IsNullOrWhiteSpace(manageRole.Name))
-                {
-                    await _userManager.AddToRolesAsync(administrator, new[] { manageUserRole.Name, manageRole.Name });
-                }
-                
             }
 
             // Default data
@@ -112,12 +130,12 @@ public static class InitialiserExtensions
             foreach (var entityType in entityTypes)
             {
                 var entity = entityType.ClrType;
-                if(entity.Name.StartsWith("Identity"))
+                if (entity.Name.StartsWith("Identity"))
                 {
                     continue;
                 }
                 var properties = entityType.GetProperties();
-                
+
                 var entityFolder = $"{appFolder}/{entity.Name.Plural()}";
                 Directory.CreateDirectory(entityFolder);
                 var folderPath = Path.GetFullPath(entityFolder);
@@ -146,7 +164,7 @@ public static class InitialiserExtensions
             foreach (var entityType in entityTypes)
             {
                 var entity = entityType.ClrType;
-                
+
                 // Skip Identity entities
                 if (entity.Name.StartsWith("Identity") || entity.Name.StartsWith("AspNet"))
                 {
@@ -154,9 +172,9 @@ public static class InitialiserExtensions
                 }
 
                 _logger.LogInformation("Generating CQRS for entity: {EntityName}", entity.Name);
-                
+
                 var properties = entityType.GetProperties();
-                
+
                 try
                 {
                     CreateCQRS.GenerateAllCQRS(entity, properties, appFolder);

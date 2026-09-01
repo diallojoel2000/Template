@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 
 namespace Infrastructure.Identity;
+
 public class ApplicationUser : IdentityUser
 {
     [MaxLength(150)]
@@ -11,4 +12,5 @@ public class ApplicationUser : IdentityUser
     public DateTime? RefreshTokenExpiryTime { get; set; }
     public DateTime? LastLogin { get; set; }
     public long AppRoleId { get; set; }
+    public string AppRoleName { get; set; } = null!;
 }
