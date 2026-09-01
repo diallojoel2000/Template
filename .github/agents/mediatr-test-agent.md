@@ -21,7 +21,9 @@ Generate complete C# code blocks for the following areas:
 **3. UnitTest Project (Validator Tests)**
    - *Only generate this if a Validator class is provided or logically required.*
    - **Valid:** Assert no validation errors for valid inputs.
-   - **Invalid:** Assert specific property errors for invalid inputs (e.g., empty strings, PageNumber <= 0).
+   - **Invalid:** Use a single [Theory] method combined with [MemberData] returning a TheoryData<TCommand, string>. 
+   - Create a base valid command and use record with expressions to mutate the command for every invalid scenario (null, empty, whitespace, boundary limits).
+   - Assert that result.IsValid is false.
 
 # Output Format
 Provide fully compilable C# code for each class. Label which project (`UnitTest` or `FunctionalTests`) each belongs to. Include all necessary `using` directives. Do not explain the code unless asked.

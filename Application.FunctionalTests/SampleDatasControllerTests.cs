@@ -36,6 +36,40 @@ namespace Application.IntegrationTests
             responseDto!.IsSuccess.Should().BeTrue();
             responseDto.DisplayMessage.Should().NotBeNullOrEmpty();
         }
+
+        [Fact]
+        public async Task CreateSampleEntity_WithEmptyName_ReturnsBadRequest()
+        {
+            var token = await GetToken();
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var command = new CreateSampleEntityCommand
+            {
+                Name = "",
+                Description = "Test Description"
+            };
+
+            var response = await _client.PostAsJsonAsync("/SampleDatas", command);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        [Fact]
+        public async Task CreateSampleEntity_WithEmptyDescription_ReturnsBadRequest()
+        {
+            var token = await GetToken();
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var command = new CreateSampleEntityCommand
+            {
+                Name = "Test Name",
+                Description = ""
+            };
+
+            var response = await _client.PostAsJsonAsync("/SampleDatas", command);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
         [Fact]
         public async Task CreateSampleEntityDuplicate_ReturnsSuccess()
         {
