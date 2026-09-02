@@ -26,8 +26,4 @@
     <Folder Include="Common\Models\Enums\" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="Application.UnitTest" />
-  </ItemGroup>
-
 </Project>

@@ -6,6 +6,7 @@ using Mapster;
 
 
 namespace Application.Roles.Queries;
+
 public class RoleMatrix
 {
     public List<AppRoleVm> Roles { get; set; } = new List<AppRoleVm>();
@@ -13,15 +14,15 @@ public class RoleMatrix
     public List<RoleMapping> RoleMappings { get; set; } = new List<RoleMapping>();
 }
 
-public class RoleMapping:IMapFromType<AppRolePermission>
+public class RoleMapping : IMapFromType<AppRolePermission>
 {
-    public long RoleId { get; set; }
+    public string RoleId { get; set; } = null!;
     public string? PermissionId { get; set; }
 
     public void Mapping(TypeAdapterConfig config, IEncryptionService encryptionService)
     {
         config.NewConfig<AppRolePermission, RoleMapping>()
-            .Map(m => m.RoleId, s => s.AppRoleId);
+            .Map(m => m.RoleId, s => encryptionService.UrlSafeEncryptAes(s.AppRoleId.ToString()));
 
     }
 }
