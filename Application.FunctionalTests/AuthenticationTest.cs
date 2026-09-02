@@ -1,9 +1,10 @@
-﻿using Application.Authentication.Commands;
+using Application.Authentication.Commands;
 using Application.Common.Models;
 using Application.IntegrationTests.Setup;
 using FluentAssertions;
 using Newtonsoft.Json;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 
 
@@ -60,5 +61,48 @@ public class AuthenticationTest : Testing
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+    }
+
+    [Fact]
+    public async Task Logout_ReturnsOk()
+    {
+        await SeedDatabase();
+        var request = new ApiRequest
+        {
+            Url = $"{_client.BaseAddress}Authentication/Logout",
+            Method = HttpMethod.Post
+        };
+
+        var response = await new HttpServices(_client).SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task RefreshToken_WithEmptyToken_ReturnsBadRequest()
+    {
+        await SeedDatabase();
+        var command = new RefreshTokenCommand
+        {
+            Token = ""
+        };
+
+        var response = await _client.PostAsJsonAsync("/Authentication/RefreshToken", command);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task RefreshToken_WithValidToken_ReturnsSuccess()
+    {
+        await SeedDatabase();
+        var token = await GetToken();
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var command = new RefreshTokenCommand
+        {
+            Token = token
+        };
+
+        var response = await _client.PostAsJsonAsync("/Authentication/RefreshToken", command);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }

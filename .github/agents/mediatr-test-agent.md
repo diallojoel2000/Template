@@ -19,6 +19,7 @@ Generate complete C# code blocks for the following areas:
    - **Invalid:** Use a single [Theory] method combined with [MemberData] returning a TheoryData<TCommand, string>. 
    - Create a base valid command and use record with expressions to mutate the command for every invalid scenario (null, empty, whitespace, boundary limits).
    - Assert that result.IsValid is false.
+   - Do not add result.Errors.Should().Contain(e => e.PropertyName...
 
 # Output Format
 Provide fully compilable C# code for each class. Label which project (`UnitTest` or `FunctionalTests`) each belongs to. Include all necessary `using` directives. Do not explain the code unless asked.

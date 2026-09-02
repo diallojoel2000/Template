@@ -1,9 +1,11 @@
-﻿using Application.IntegrationTests.Setup;
+using Application.IntegrationTests.Setup;
 using FluentAssertions;
 using Application.Common.Models;
 using Application.Users;
 using Newtonsoft.Json;
 using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace Application.IntegrationTests;
 public class UserTests : Testing
@@ -85,4 +87,97 @@ public class UserTests : Testing
              },
         },
     };
+
+    [Fact]
+    public async Task CreateUser_WithValidDetails_ReturnsSuccess()
+    {
+        await SeedDatabase();
+        var token = await GetToken();
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var adminRole = await _context.AppRoles.FirstAsync(r => r.Name == "Administrator");
+        var encryptedRoleId = _encryptionService.UrlSafeEncryptAes(adminRole.Id.ToString());
+
+        var command = new CreateUserCommand
+        {
+            FullName = "New Test User",
+            UserName = "newuser_" + Guid.NewGuid().ToString("N")[..6],
+            Email = "newuser_" + Guid.NewGuid().ToString("N")[..6] + "@localhost.com",
+            Password = "Password123!",
+            AppRoleId = encryptedRoleId
+        };
+
+        var response = await _client.PostAsJsonAsync("/Users", command);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<ResponseDto>();
+        responseDto.Should().NotBeNull();
+        responseDto!.IsSuccess.Should().BeTrue();
+        responseDto.DisplayMessage.Should().Be("User was created successfully");
+    }
+
+    [Fact]
+    public async Task CreateUser_WithInvalidEmail_ReturnsBadRequest()
+    {
+        await SeedDatabase();
+        var token = await GetToken();
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var command = new CreateUserCommand
+        {
+            FullName = "New User",
+            UserName = "newuser",
+            Email = "invalid-email-format",
+            Password = "Password123!",
+            AppRoleId = ""
+        };
+
+        var response = await _client.PostAsJsonAsync("/Users", command);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AdminResetPassword_WithValidUser_ReturnsSuccess()
+    {
+        await SeedDatabase();
+        var token = await GetToken();
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var userResponse = await _client.GetAsync("/Users?pageNumber=1&pageSize=10");
+        var jsonString = await userResponse.Content.ReadAsStringAsync();
+        var users = JsonConvert.DeserializeObject<PaginatedList<UsersVm>>(jsonString);
+        var targetUser = users!.Items.First();
+
+        var command = new Application.Users.Commands.ResetPassword.AdminPasswordResetCommand
+        {
+            UserId = targetUser.Id
+        };
+
+        var response = await _client.PostAsJsonAsync("/Users/AdminResetPassword", command);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<ResponseDto>();
+        responseDto.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AdminResetPassword_WithInvalidUser_ReturnsUserDoesNotExist()
+    {
+        await SeedDatabase();
+        var token = await GetToken();
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var command = new Application.Users.Commands.ResetPassword.AdminPasswordResetCommand
+        {
+            UserId = "non-existent-user-id"
+        };
+
+        var response = await _client.PostAsJsonAsync("/Users/AdminResetPassword", command);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var responseDto = await response.Content.ReadFromJsonAsync<ResponseDto>();
+        responseDto.Should().NotBeNull();
+        responseDto!.IsSuccess.Should().BeFalse();
+        responseDto.DisplayMessage.Should().Be("User does not exist");
+    }
 }
