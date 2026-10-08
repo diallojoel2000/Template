@@ -64,6 +64,11 @@ try
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // Tell the middleware to use Cloudflare's custom header
+        options.ForwardedForHeaderName = "CF-Connecting-IP";
+        // If running in internal networks/Docker, you may need to clear KnownNetworks/KnownProxies:
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
     });
     var app = builder.Build();
 
