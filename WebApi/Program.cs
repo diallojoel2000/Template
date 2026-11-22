@@ -24,12 +24,6 @@ try
             options.MaskProperties.Add(MaskProperty.WithDefaults("token"));
             options.MaskProperties.Add(MaskProperty.WithDefaults("refreshToken"));
             options.MaskProperties.Add(MaskProperty.WithDefaults("answer"));
-            options.MaskingOperators = new List<IMaskingOperator>
-            {
-                new IbanMaskingOperator(),
-                new CreditCardMaskingOperator(),
-                // etc etc
-            };
         })
         .WriteTo.Console()
     );
