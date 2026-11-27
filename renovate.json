@@ -9,10 +9,7 @@
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "enabled": true,
-    "minimumReleaseAge": "0 days",
-    "schedule": [
-      "at any time"
-    ]
+    "minimumReleaseAge": "0 days"
   },
   "minimumReleaseAge": "7 days",
   "ignoreDeps": [
@@ -38,6 +35,13 @@
       "automerge": true
     },
     {
+      "description": "Group .NET updates",
+      "matchManagers": [
+        "nuget"
+      ],
+      "groupName": ".NET dependencies"
+    },
+    {
       "description": "Group React updates",
       "groupName": "React",
       "matchPackageNames": [
@@ -52,7 +56,10 @@
         "/jest/",
         "/karma/",
         "/jasmine/",
-        "/playwright/"
+        "/playwright/",
+        "/nunit/",
+        "/moq/",
+        "/shouldly/"
       ]
     }
   ],
