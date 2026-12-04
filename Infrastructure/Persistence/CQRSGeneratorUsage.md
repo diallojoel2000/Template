@@ -113,9 +113,7 @@ The generated code requires these services to be registered in your DI container
 ```csharp
 services.AddScoped<IApplicationDbContext, ApplicationDbContext>();
 services.AddScoped<IEncryptionService, EncryptionService>();
-services.AddAutoMapper(Assembly.GetExecutingAssembly());
-services.AddMediatR(Assembly.GetExecutingAssembly());
-services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
+services.AddApplicationServices(); // Mapster, validators, in-house ISender and pipeline behaviours
 ```
 
 ## Customization
