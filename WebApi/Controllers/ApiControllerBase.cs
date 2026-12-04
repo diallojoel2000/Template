@@ -1,4 +1,4 @@
-﻿using MediatR;
+﻿using Application.Common.Messaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

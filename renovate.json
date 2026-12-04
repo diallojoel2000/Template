@@ -13,8 +13,7 @@
   },
   "minimumReleaseAge": "7 days",
   "ignoreDeps": [
-    "FluentAssertions",
-    "MediatR"
+    "FluentAssertions"
   ],
   "packageRules": [
     {

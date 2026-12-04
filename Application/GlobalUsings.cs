@@ -2,4 +2,4 @@
 global using Application.Common.Mappings;
 global using Microsoft.EntityFrameworkCore;
 //global using FluentValidation;
-global using MediatR;
+global using Application.Common.Messaging;

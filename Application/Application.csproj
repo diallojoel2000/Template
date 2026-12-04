@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Application.UnitTest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="Common\Models\Enums\" />
   </ItemGroup>
 

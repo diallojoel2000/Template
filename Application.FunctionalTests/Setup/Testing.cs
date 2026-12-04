@@ -1,7 +1,7 @@
 ﻿using Application.Authentication.Commands;
 using Application.Common.Interfaces;
 using Application.Common.Models;
-using MediatR;
+using Application.Common.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 
@@ -21,7 +21,7 @@ namespace Application.IntegrationTests.Setup
             _fixture = fixture;
             _scopeFactory = fixture.ScopeFactory;
             _client = fixture.Factory.CreateClient();
-            
+
             // Create scoped services for this test instance
             var scope = _scopeFactory.CreateScope();
             _encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
@@ -56,14 +56,14 @@ namespace Application.IntegrationTests.Setup
         {
             using var scope = _scopeFactory.CreateScope();
             var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
-            await mediator.Send(request);
+            await mediator.Send((object)request);
         }
-        
+
         protected async Task<string> GetToken()
         {
             // Ensure database is seeded once before getting token
             await _fixture.EnsureDatabaseSeededAsync();
-            
+
             var request = new ApiRequest
             {
                 Method = HttpMethod.Post,
@@ -80,7 +80,7 @@ namespace Application.IntegrationTests.Setup
             var tokenVm = JsonConvert.DeserializeObject<TokenVm>(responseDto!.Result.ToString());
             return tokenVm!.Token;
         }
-        
+
         protected async Task SeedDatabase()
         {
             await _fixture.EnsureDatabaseSeededAsync();
