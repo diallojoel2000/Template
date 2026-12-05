@@ -15,6 +15,7 @@ public interface IIdentityService
 
     Task<Result> DeleteUserAsync(string userId);
     Task<ResponseDto<TokenVm>> LoginAsync(string username, string password);
-    Task<ResponseDto> RefreshToken(string username, string accessToken, CancellationToken cancellationToken);
+    Task<ResponseDto> RefreshToken(string accessToken, CancellationToken cancellationToken);
+    Task LogoutAsync(string? accessToken, CancellationToken cancellationToken);
     Task<ResponseDto> AdminResetPassword(string id);
 }

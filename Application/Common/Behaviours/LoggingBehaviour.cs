@@ -1,4 +1,5 @@
 ﻿using Application.Common.Interfaces;
+using Application.Common.Security;
 using Microsoft.Extensions.Logging;
 
 namespace Application.Common.Behaviours;
@@ -20,7 +21,7 @@ public class LoggingBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequest,
         var userId = _user.Id ?? string.Empty;
 
         _logger.LogInformation("Template Request: {Name} {@UserId} {@Request}",
-            requestName, userId, request);
+            requestName, userId, SensitiveRequestAttribute.Redact(request));
 
         return await next();
     }

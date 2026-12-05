@@ -1,6 +1,9 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Exceptions;
+using Application.Common.Interfaces;
+using Domain.Entities;
 
 namespace Application.SampleEntities.Queries;
+
 public record GetSampleEntityByIdQuery : IRequest<SampleEntityDto>
 {
     public string Id { get; init; } = null!;
@@ -19,7 +22,8 @@ internal class GetSampleEntityByIdQueryHandler : IRequestHandler<GetSampleEntity
     public async Task<SampleEntityDto> Handle(GetSampleEntityByIdQuery request, CancellationToken cancellationToken)
     {
         var id = _encryptionService.GetDecryptedId(request.Id);
-        var entity = await _context.SampleEntities.FirstAsync(m => m.Id == id, cancellationToken);
+        var entity = await _context.SampleEntities.FirstOrDefaultAsync(m => m.Id == id, cancellationToken)
+                     ?? throw new NotFoundException(nameof(SampleEntity), request.Id);
         return _mapper.Map<SampleEntityDto>(entity);
     }
 }

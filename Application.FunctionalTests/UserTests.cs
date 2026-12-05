@@ -8,6 +8,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.IntegrationTests;
+
 public class UserTests : Testing
 {
     public UserTests(TestingFixture fixture) : base(fixture)
@@ -27,7 +28,7 @@ public class UserTests : Testing
         {
             Url = $"{_client.BaseAddress}Users?pageNumber={query.PageNumber}&pageSize={query.PageSize}{search}",
             AccessToken = token,
-            Method=HttpMethod.Get
+            Method = HttpMethod.Get
         };
 
         var response = await new HttpServices(_client).SendAsync(request);
@@ -53,8 +54,7 @@ public class UserTests : Testing
 
         var request = new ApiRequest
         {
-            Url = $"{_client.BaseAddress}Users",
-            Data = query,
+            Url = $"{_client.BaseAddress}Users?pageNumber={query.PageNumber}&pageSize={query.PageSize}&search={query.Search}",
             AccessToken = token,
             Method = HttpMethod.Get
         };
@@ -173,7 +173,7 @@ public class UserTests : Testing
         };
 
         var response = await _client.PostAsJsonAsync("/Users/AdminResetPassword", command);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var responseDto = await response.Content.ReadFromJsonAsync<ResponseDto>();
         responseDto.Should().NotBeNull();

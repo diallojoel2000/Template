@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 
 namespace Infrastructure.Services;
+
 public class HttpRequestService : IHttpRequestService
 {
     public IHttpClientFactory _httpClient { get; set; }
@@ -26,13 +27,18 @@ public class HttpRequestService : IHttpRequestService
         GC.SuppressFinalize(this);
     }
 
-    public async Task<T> SendAsync<T>(ApiRequest apiRequest)
+    public async Task<T> SendAsync<T>(ApiRequest apiRequest, CancellationToken cancellationToken = default)
     {
+        if (!Uri.TryCreate(apiRequest.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new ArgumentException("Url must be an absolute http or https address.", nameof(apiRequest));
+        }
+
         var client = _httpClient.CreateClient();
 
-        var message = new HttpRequestMessage();
+        using var message = new HttpRequestMessage();
         message.Headers.Add("Accept", "application/json");
-        message.RequestUri = new Uri(apiRequest.Url);
+        message.RequestUri = uri;
 
         if (apiRequest.Data != null)
         {
@@ -49,11 +55,12 @@ public class HttpRequestService : IHttpRequestService
 
         message.Method = apiRequest.Method;
 
-        _logger.LogInformation("Api Request: {@apiRequest}", apiRequest);
-        var response = await client.SendAsync(message);
+        // Body, token and custom headers can hold secrets, so only the target is logged.
+        _logger.LogInformation("Api Request: {Method} {Host}{Path}", apiRequest.Method, uri.Host, uri.AbsolutePath);
+        using var response = await client.SendAsync(message, cancellationToken);
         if (response.IsSuccessStatusCode)
         {
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
 
             _logger.LogInformation("Api Response: {@apiResponse}", _htmlEncoder.Encode(json));
             var apiResponseDto = JsonConvert.DeserializeObject<T>(json);
@@ -61,8 +68,8 @@ public class HttpRequestService : IHttpRequestService
         }
         else
         {
-            _logger.LogError("Api Error: {@apiError}", response);
-            throw new Exception(response?.ReasonPhrase);
+            _logger.LogError("Api Error: {StatusCode} {ReasonPhrase} for {Host}{Path}", (int)response.StatusCode, response.ReasonPhrase, uri.Host, uri.AbsolutePath);
+            throw new Exception(response.ReasonPhrase);
         }
     }
 }

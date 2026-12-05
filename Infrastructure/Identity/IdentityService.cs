@@ -16,13 +16,15 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using NanoidDotNet;
 using Microsoft.Extensions.Logging;
 
 namespace Infrastructure.Identity;
 
 public class IdentityService : IIdentityService
 {
+    private static readonly ApplicationUser DummyUser = new() { FullName = "" };
+    private static readonly string DummyPasswordHash = new PasswordHasher<ApplicationUser>().HashPassword(DummyUser, "dummy-password");
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IUserClaimsPrincipalFactory<ApplicationUser> _userClaimsPrincipalFactory;
     private readonly IAuthorizationService _authorizationService;
@@ -62,87 +64,41 @@ public class IdentityService : IIdentityService
     {
         try
         {
-            var response = new ResponseDto<TokenVm>();
             var user = await _userManager.FindByNameAsync(username);
-            if (user != null)
+            if (user == null)
             {
-                var result = await _userManager.CheckPasswordAsync(user, password);
-                if (!result)
-                {
-                    response.IsSuccess = false;
-                    response.DisplayMessage = "Invalid credentials";
-                    response.ErrorMessage = new List<string> { response.DisplayMessage };
-                    return response;
-                }
-
-                await _userManager.ResetAccessFailedCountAsync(user);
-
-                if (await _userManager.IsLockedOutAsync(user))
-                {
-                    response.IsSuccess = false;
-                    response.DisplayMessage = "User is locked out";
-                    response.ErrorMessage = new List<string> { response.DisplayMessage };
-                    return response;
-                }
-
-                var appRolePermissions = await _context.AppRolePermissions.Where(m => m.AppRoleId == user.AppRoleId).ToListAsync();
-                var permissions = await _identityRoleServices.GetRoles(default);
-                var claims = new List<Claim>();
-                foreach (var appRolePermission in appRolePermissions)
-                {
-                    var permission = permissions.FirstOrDefault(m => m.Id == appRolePermission.PermissionId);
-                    if (permission != null && !string.IsNullOrWhiteSpace(permission.Name))
-                        claims.Add(new Claim(ClaimTypes.Role, permission.Name));
-                }
-
-                claims.Add(new Claim("Username", user.UserName));
-                claims.Add(new Claim(JwtRegisteredClaimNames.Sub, user.Id));
-                claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""));
-                claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
-                claims.Add(new Claim("Fullname", user.FullName));
-                claims.Add(new Claim("AppRole", user.AppRoleName ?? ""));
-
-                var token = CreateToken(new ClaimsIdentity(claims));
-
-                var rawRefreshToken = GenerateRefreshToken();
-                user.RefreshToken = HashRefreshToken(rawRefreshToken);
-                user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
-                user.LastLogin = _dateTime.Now;
-
-                await _userManager.UpdateAsync(user);
-
-                response.Result = new TokenVm
-                {
-                    Token = token
-                };
-                _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", rawRefreshToken);
-                return response;
-            }
-            if (user.LockoutEnabled)
-            {
-                user.AccessFailedCount = user.AccessFailedCount + 1;
-                if (user.AccessFailedCount == 5)
-                {
-                    await _userManager.SetLockoutEndDateAsync(user, _dateTime.Now.AddMinutes(5));
-                    response.IsSuccess = false;
-                    response.DisplayMessage = "You account has been locked";
-                    response.ErrorMessage = new List<string> { response.DisplayMessage };
-                    return response;
-                }
-                else
-                {
-                    await _userManager.UpdateAsync(user);
-                    response.IsSuccess = false;
-                    response.DisplayMessage = "Invalid username or password";//$"Your account will be locked after {5- user.AccessFailedCount} try(s)";
-                    response.ErrorMessage = new List<string> { response.DisplayMessage };
-                    return response;
-                }
+                // Same hashing cost as a real attempt so response time doesn't reveal valid usernames.
+                _userManager.PasswordHasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, password);
+                return LoginFailed();
             }
 
-            response.IsSuccess = false;
-            response.DisplayMessage = "Invalid username or password";
-            response.ErrorMessage = new List<string> { response.DisplayMessage };
-            return response;
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                return LoginFailed();
+            }
+
+            if (!await _userManager.CheckPasswordAsync(user, password))
+            {
+                await _userManager.AccessFailedAsync(user);
+                return LoginFailed();
+            }
+
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+            var token = CreateToken(new ClaimsIdentity(await BuildClaimsAsync(user, default)));
+            var rawRefreshToken = GenerateRefreshToken();
+            user.RefreshToken = HashRefreshToken(rawRefreshToken);
+            user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
+            user.LastLogin = _dateTime.Now;
+
+            var update = await _userManager.UpdateAsync(user);
+            if (!update.Succeeded)
+            {
+                return LoginFailed();
+            }
+
+            SetRefreshTokenCookie(rawRefreshToken, user.RefreshTokenExpiryTime.Value);
+            return new ResponseDto<TokenVm> { Result = new TokenVm { Token = token } };
         }
         catch (Exception ex)
         {
@@ -153,53 +109,125 @@ public class IdentityService : IIdentityService
                 DisplayMessage = "An exception occurred, kindly contact the administrator",
             };
         }
-
     }
-    public async Task<ResponseDto> RefreshToken(string username, string accessToken, CancellationToken cancellationToken)
+
+    private static ResponseDto<TokenVm> LoginFailed()
+    {
+        const string message = "Invalid username or password";
+        return new ResponseDto<TokenVm>
+        {
+            IsSuccess = false,
+            DisplayMessage = message,
+            ErrorMessage = new List<string> { message }
+        };
+    }
+
+    private async Task<List<Claim>> BuildClaimsAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        var permissionIds = await _context.AppRolePermissions
+            .Where(m => m.AppRoleId == user.AppRoleId)
+            .Select(m => m.PermissionId)
+            .ToListAsync(cancellationToken);
+        var permissions = await _identityRoleServices.GetRoles(cancellationToken);
+
+        var claims = permissions
+            .Where(p => permissionIds.Contains(p.Id) && !string.IsNullOrWhiteSpace(p.Name))
+            .Select(p => new Claim(ClaimTypes.Role, p.Name!))
+            .ToList();
+
+        claims.Add(new Claim("Username", user.UserName ?? ""));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Sub, user.Id));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
+        claims.Add(new Claim("Fullname", user.FullName));
+        claims.Add(new Claim("AppRole", user.AppRoleName ?? ""));
+        return claims;
+    }
+
+    private void SetRefreshTokenCookie(string rawRefreshToken, DateTime expiresUtc)
+    {
+        _httpContextAccessor.HttpContext?.Response.Cookies.Append("refreshToken", rawRefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/Authentication",
+            Expires = new DateTimeOffset(DateTime.SpecifyKind(expiresUtc, DateTimeKind.Utc))
+        });
+    }
+    public async Task<ResponseDto> RefreshToken(string accessToken, CancellationToken cancellationToken)
     {
         var refreshToken = _httpContextAccessor.HttpContext?.Request?.Cookies["refreshToken"];
-        var response = new ResponseDto();
-        var principal = GetPrincipalFromExpiredToken(accessToken);
-        if (principal == null)
-        {
-            response.IsSuccess = false;
-            response.DisplayMessage = "Could not get claims from principal";
-            response.ErrorMessage = new List<string> { response.DisplayMessage };
-            return response;
-        }
-        if (string.IsNullOrEmpty(username))
-        {
-            username = principal.FindFirst("Username")?.Value
-                    ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                    ?? principal.FindFirst(ClaimTypes.Name)?.Value
-                    ?? "";
-        }
-        var user = await _userManager.FindByNameAsync(username);
 
-        if (user == null || !RefreshTokenMatches(user.RefreshToken, refreshToken) || user.RefreshTokenExpiryTime <= _dateTime.Now)
+        var user = await FindUserFromAccessTokenAsync(accessToken);
+
+        if (user == null
+            || !RefreshTokenMatches(user.RefreshToken, refreshToken)
+            || user.RefreshTokenExpiryTime == null
+            || user.RefreshTokenExpiryTime <= _dateTime.Now
+            || await _userManager.IsLockedOutAsync(user))
         {
-            response.IsSuccess = false;
-            response.DisplayMessage = "Invalid access token or refresh token";
-            response.ErrorMessage = new List<string> { response.DisplayMessage };
-            return response;
+            return RefreshFailed();
         }
 
-        var token = CreateToken(new ClaimsIdentity(principal.Claims.ToList()));
+        // Claims are rebuilt so permission changes apply and the old jti/exp/iat aren't carried over.
+        var token = CreateToken(new ClaimsIdentity(await BuildClaimsAsync(user, cancellationToken)));
         var newRefreshToken = GenerateRefreshToken();
 
         user.RefreshToken = HashRefreshToken(newRefreshToken);
         user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
         user.LastLogin = _dateTime.Now;
 
-        await _userManager.UpdateAsync(user);
-
-
-        response.Result = new TokenVm
+        // A concurrent refresh with the same token fails here on the concurrency stamp.
+        var update = await _userManager.UpdateAsync(user);
+        if (!update.Succeeded)
         {
-            Token = token
+            return RefreshFailed();
+        }
+
+        SetRefreshTokenCookie(newRefreshToken, user.RefreshTokenExpiryTime.Value);
+        return new ResponseDto { Result = new TokenVm { Token = token } };
+    }
+
+    public async Task LogoutAsync(string? accessToken, CancellationToken cancellationToken)
+    {
+        _httpContextAccessor.HttpContext?.Response.Cookies.Delete("refreshToken", new CookieOptions { Path = "/Authentication" });
+
+        var user = await FindUserFromAccessTokenAsync(accessToken);
+        var refreshToken = _httpContextAccessor.HttpContext?.Request?.Cookies["refreshToken"];
+        if (user != null && RefreshTokenMatches(user.RefreshToken, refreshToken))
+        {
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            await _userManager.UpdateAsync(user);
+        }
+    }
+
+    private static ResponseDto RefreshFailed()
+    {
+        const string message = "Invalid access token or refresh token";
+        return new ResponseDto
+        {
+            IsSuccess = false,
+            DisplayMessage = message,
+            ErrorMessage = new List<string> { message }
         };
-        _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", newRefreshToken);
-        return response;
+    }
+
+    private async Task<ApplicationUser?> FindUserFromAccessTokenAsync(string? accessToken)
+    {
+        ClaimsPrincipal principal;
+        try
+        {
+            principal = GetPrincipalFromExpiredToken(accessToken);
+        }
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        {
+            return null;
+        }
+
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        return string.IsNullOrEmpty(userId) ? null : await _userManager.FindByIdAsync(userId);
     }
 
     public async Task<(Result Result, string UserId)> CreateUserAsync(string fullName, string userName, string email, string password, long appRoleId, string appRoleName, long organizationId = 0, string organizationName = "")
@@ -230,18 +258,46 @@ public class IdentityService : IIdentityService
 
         var code = await _userManager.GeneratePasswordResetTokenAsync(user);
 
-        var rnd = new Random();
-        var password = $"{Nanoid.Generate(size: 8)}{rnd.Next(1, 9)}%";
+        var password = GenerateTemporaryPassword();
         var result = await _userManager.ResetPasswordAsync(user, code, password);
         if (result.Succeeded)
         {
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            await _userManager.UpdateAsync(user);
+
             response.DisplayMessage = $"Password has been reset to {password}";
             return response;
         }
         response.IsSuccess = false;
-        response.DisplayMessage = result!.Errors!.FirstOrDefault()!.Description;
+        response.DisplayMessage = result.Errors.FirstOrDefault()?.Description ?? "Password reset failed";
         response.ErrorMessage = result.Errors.Select(e => e.Description).ToList();
         return response;
+    }
+
+    private static string GenerateTemporaryPassword()
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%^&*";
+        const string all = upper + lower + digits + symbols;
+
+        var chars = new List<char>
+        {
+            upper[RandomNumberGenerator.GetInt32(upper.Length)],
+            lower[RandomNumberGenerator.GetInt32(lower.Length)],
+            digits[RandomNumberGenerator.GetInt32(digits.Length)],
+            symbols[RandomNumberGenerator.GetInt32(symbols.Length)]
+        };
+        while (chars.Count < 12)
+        {
+            chars.Add(all[RandomNumberGenerator.GetInt32(all.Length)]);
+        }
+
+        var shuffled = chars.ToArray();
+        RandomNumberGenerator.Shuffle(shuffled.AsSpan());
+        return new string(shuffled);
     }
     public async Task<ResponseDto> LockAccount(string id)
     {
@@ -263,7 +319,7 @@ public class IdentityService : IIdentityService
             return response;
         }
         response.IsSuccess = false;
-        response.DisplayMessage = result!.Errors!.FirstOrDefault()!.Description;
+        response.DisplayMessage = result.Errors.FirstOrDefault()?.Description ?? "Failed to lock account";
         return response;
     }
 
@@ -329,26 +385,15 @@ public class IdentityService : IIdentityService
     }
 
     #region Private Methods
-    private Expression<Func<ApplicationUser, bool>> BuildDynamicWhereClause(string searchValue)
-    {
-        var predicate = PredicateBuilder.New<ApplicationUser>(true);
-        if (string.IsNullOrWhiteSpace(searchValue) == false)
-        {
-            var searchTerms = searchValue.Split(' ').ToList().ConvertAll(x => x.ToLower());
+    private sealed record SearchTerm(string Value);
 
-            predicate = predicate.Or(s => searchTerms.Any(srch => s.FullName.ToLower().Contains(srch)));
-            predicate = predicate.Or(s => searchTerms.Any(srch => s.Email!.ToLower().Contains(srch)));
-            predicate = predicate.Or(s => searchTerms.Any(srch => s.UserName!.ToLower().Contains(srch)));
-        }
-        return predicate;
-    }
     public Expression<Func<T, bool>> BuildDynamicWhereClause<T>(string searchValue, params string[] propertyNames)
     {
         var predicate = PredicateBuilder.New<T>(true);
 
         if (!string.IsNullOrWhiteSpace(searchValue) && propertyNames != null && propertyNames.Length > 0)
         {
-            var searchTerms = searchValue.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList().ConvertAll(x => x.ToLower());
+            var searchTerms = searchValue.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var parameter = Expression.Parameter(typeof(T), "entity");
 
             foreach (var propertyName in propertyNames)
@@ -365,15 +410,13 @@ public class IdentityService : IIdentityService
                         propertyExpression = Expression.Call(propertyExpression, "ToString", Type.EmptyTypes);
                     }
 
-                    // Make it lowercase for case-insensitive search
-                    var toLowerMethod = typeof(string).GetMethod("ToLower", Type.EmptyTypes);
-                    Expression lowerCaseProperty = Expression.Call(propertyExpression, toLowerMethod);
+                    var containsMethod = typeof(string).GetMethod("Contains", new[] { typeof(string) })!;
 
                     foreach (var searchTerm in searchTerms)
                     {
-                        var searchTermExpression = Expression.Constant(searchTerm);
-                        var containsMethod = typeof(string).GetMethod("Contains", new[] { typeof(string) });
-                        var containsCall = Expression.Call(lowerCaseProperty, containsMethod, searchTermExpression);
+                        // Member access on a captured object is sent as a SQL parameter, so query plans are reused.
+                        var searchTermExpression = Expression.Property(Expression.Constant(new SearchTerm(searchTerm)), nameof(SearchTerm.Value));
+                        var containsCall = Expression.Call(propertyExpression, containsMethod, searchTermExpression);
 
                         predicate = predicate.Or(Expression.Lambda<Func<T, bool>>(containsCall, parameter));
                     }
@@ -428,7 +471,7 @@ public class IdentityService : IIdentityService
             Encoding.UTF8.GetBytes(storedHash),
             Encoding.UTF8.GetBytes(HashRefreshToken(presentedToken)));
     }
-    private ClaimsPrincipal? GetPrincipalFromExpiredToken(string? token)
+    private ClaimsPrincipal GetPrincipalFromExpiredToken(string? token)
     {
         var tokenValidationParameters = new TokenValidationParameters
         {
@@ -438,7 +481,8 @@ public class IdentityService : IIdentityService
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = false,
-            ValidateIssuerSigningKey = true
+            ValidateIssuerSigningKey = true,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha512]
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();

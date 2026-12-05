@@ -11,7 +11,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        services.AddScoped(sp =>
+        services.AddSingleton(sp =>
         {
             var config = new TypeAdapterConfig();
             config.ApplyMappingsFromAssembly(Assembly.GetExecutingAssembly(), sp.GetRequiredService<IEncryptionService>());

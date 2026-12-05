@@ -10,6 +10,13 @@ namespace Infrastructure.Interceptors;
 
 public class AuditableEntityInterceptor : SaveChangesInterceptor
 {
+    // Credentials and token state must never be copied into the change log.
+    private static readonly HashSet<string> UnauditedProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PasswordHash", "SecurityStamp", "ConcurrencyStamp", "RefreshToken", "RefreshTokenExpiryTime",
+        "AccessFailedCount"
+    };
+
     private readonly IUser _user;
     private readonly IDateTime _dateTime;
 
@@ -43,7 +50,7 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
         {
             if (entry.State is EntityState.Added or EntityState.Modified || entry.HasChangedOwnedEntities())
             {
-               if (entry.State == EntityState.Added)
+                if (entry.State == EntityState.Added)
                 {
                     entry.Entity.CreatedBy = _user.Id;
                     entry.Entity.Created = _dateTime.Now;
@@ -53,8 +60,12 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
             }
         }
 
-        foreach (var entry in context.ChangeTracker.Entries())
+        // Snapshot: adding ChangeLog rows below mutates the tracker during enumeration.
+        foreach (var entry in context.ChangeTracker.Entries().ToList())
         {
+            if (entry.Entity is ChangeLog)
+                continue;
+
             if (entry.State is EntityState.Modified || entry.HasChangedOwnedEntities())
             {
                 var entityName = entry.Entity.GetType().Name;
@@ -63,6 +74,9 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
                     continue;
                 foreach (var prop in entry.OriginalValues.Properties)
                 {
+                    if (UnauditedProperties.Contains(prop.Name))
+                        continue;
+
                     var currentValue = entry.Property(prop.Name).CurrentValue;
                     var originalValue = entry.Property(prop.Name).OriginalValue;
                     if (entry.Property(prop).IsModified)
@@ -96,7 +110,7 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
         // For single-column primary keys
         if (key.Properties.Count == 1)
         {
-            return entry.Property(key.Properties[0].Name).CurrentValue.ToString();
+            return entry.Property(key.Properties[0].Name).CurrentValue?.ToString();
         }
 
         // For composite primary keys, create a composite string

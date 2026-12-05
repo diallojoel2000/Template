@@ -4,7 +4,9 @@ using Infrastructure.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 
@@ -18,7 +20,11 @@ public static class InitialiserExtensions
 
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
 
-        await initialiser.InitialiseAsync();
+        // Set Database:MigrateOnStartup=false when migrations are applied by the deployment pipeline.
+        if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
+        {
+            await initialiser.InitialiseAsync();
+        }
 
         await initialiser.SeedAsync();
     }
@@ -28,13 +34,17 @@ public static class InitialiserExtensions
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly IConfiguration _configuration;
+        private readonly IHostEnvironment _environment;
 
-        public ApplicationDbContextInitialiser(ILogger<ApplicationDbContextInitialiser> logger, ApplicationDbContext context, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+        public ApplicationDbContextInitialiser(ILogger<ApplicationDbContextInitialiser> logger, ApplicationDbContext context, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager, IConfiguration configuration, IHostEnvironment environment)
         {
             _logger = logger;
             _context = context;
             _userManager = userManager;
             _roleManager = roleManager;
+            _configuration = configuration;
+            _environment = environment;
         }
 
         public async Task InitialiseAsync()
@@ -56,6 +66,11 @@ public static class InitialiserExtensions
             {
                 await TrySeedAsync();
             }
+            catch (DbUpdateException ex)
+            {
+                // Another instance seeding at the same time hits the unique indexes; its data is equivalent.
+                _logger.LogWarning(ex, "Seeding conflicted with a concurrent seed and was skipped.");
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while seeding the database.");
@@ -65,55 +80,64 @@ public static class InitialiserExtensions
 
         public async Task TrySeedAsync()
         {
-            //CreateApplicationClasses();
-            //CreateAllCQRSClasses();
+            string[] permissionNames = ["users.manage", "roles.manage", "users.view", "roles.view"];
 
-            var usersManage = new IdentityRole("users.manage");
-            var rolesManage = new IdentityRole("roles.manage");
-            var usersView = new IdentityRole("users.view");
-            var rolesView = new IdentityRole("roles.view");
-
-            if (!_roleManager.Roles.Any())
+            foreach (var name in permissionNames)
             {
-                await _roleManager.CreateAsync(usersManage);
-                await _roleManager.CreateAsync(rolesManage);
-                await _roleManager.CreateAsync(usersView);
-                await _roleManager.CreateAsync(rolesView);
+                if (!await _roleManager.RoleExistsAsync(name))
+                {
+                    await _roleManager.CreateAsync(new IdentityRole(name));
+                }
             }
 
-            var adminRole = new AppRole { Name = "Administrator" };
-            if (!_context.AppRoles.Any())
+            var adminRole = await _context.AppRoles.FirstOrDefaultAsync(r => r.Name == "Administrator");
+            if (adminRole == null)
             {
+                adminRole = new AppRole { Name = "Administrator" };
                 await _context.AppRoles.AddAsync(adminRole);
                 await _context.SaveChangesAsync();
             }
 
-            var appRolePermissions = new List<AppRolePermission>
+            if (!await _context.AppRolePermissions.AnyAsync(p => p.AppRoleId == adminRole.Id))
             {
-                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = usersManage.Id },
-                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = rolesManage.Id },
-                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = usersView.Id },
-                new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = rolesView.Id }
-            };
+                var permissionIds = await _roleManager.Roles
+                    .Where(r => permissionNames.Contains(r.Name!))
+                    .Select(r => r.Id)
+                    .ToListAsync();
 
-            if (!_context.AppRolePermissions.Any())
-            {
-                await _context.AppRolePermissions.AddRangeAsync(appRolePermissions);
+                await _context.AppRolePermissions.AddRangeAsync(
+                    permissionIds.Select(id => new AppRolePermission { AppRoleId = adminRole.Id, PermissionId = id }));
                 await _context.SaveChangesAsync();
             }
 
-            // Default users
-            var administrator = new ApplicationUser { FullName = "John Doe", UserName = "admin@localhost", Email = "admin@localhost", AppRoleId = adminRole.Id, AppRoleName = adminRole.Name };
+            await SeedAdministratorAsync(adminRole);
+        }
 
-
-            if (_userManager.Users.All(u => u.UserName != administrator.UserName))
+        private async Task SeedAdministratorAsync(AppRole adminRole)
+        {
+            const string adminUserName = "admin@localhost";
+            if (await _userManager.FindByNameAsync(adminUserName) != null)
             {
-                await _userManager.CreateAsync(administrator, "Administrator1!");
+                return;
             }
 
-            // Default data
-            // Seed, if necessary
+            var password = _configuration["Seed:AdminPassword"];
+            if (string.IsNullOrEmpty(password) && (_environment.IsDevelopment() || _environment.IsEnvironment("Test")))
+            {
+                password = "Administrator1!";
+            }
+            if (string.IsNullOrEmpty(password))
+            {
+                _logger.LogWarning("Seed:AdminPassword is not configured; the default administrator was not created.");
+                return;
+            }
 
+            var administrator = new ApplicationUser { FullName = "John Doe", UserName = adminUserName, Email = adminUserName, AppRoleId = adminRole.Id, AppRoleName = adminRole.Name };
+            var result = await _userManager.CreateAsync(administrator, password);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException($"Could not create the default administrator: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+            }
         }
 
         public void CreateApplicationClasses()

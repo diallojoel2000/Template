@@ -7,6 +7,7 @@ using WebApi.Services;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using System.Text;
 
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -74,8 +75,14 @@ public static class DependencyInjection
         services.Configure<JwtDetail>(configuration.GetSection("Jwt"));
         services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
 
-        EncryptionDetails.ClientKey = configuration["EncryptionDetails:ClientKey"] ?? "";
-        EncryptionDetails.ClientSalt = configuration["EncryptionDetails:ClientSalt"] ?? "";
+        var clientKey = configuration["EncryptionDetails:ClientKey"] ?? "";
+        var clientSalt = configuration["EncryptionDetails:ClientSalt"] ?? "";
+        if (Encoding.UTF8.GetByteCount(clientKey) is not (16 or 24 or 32) || Encoding.UTF8.GetByteCount(clientSalt) != 16)
+        {
+            throw new InvalidOperationException("EncryptionDetails:ClientKey must be 16, 24 or 32 bytes and EncryptionDetails:ClientSalt must be 16 bytes.");
+        }
+        EncryptionDetails.ClientKey = clientKey;
+        EncryptionDetails.ClientSalt = clientSalt;
         return services;
     }
     public static IServiceCollection OptionsPostConfiguration(this IServiceCollection services)
@@ -86,28 +93,24 @@ public static class DependencyInjection
         return services;
     }
 
-    public static IServiceCollection TriggerConfigurationValidation(this IServiceCollection services)
-    {
-        var sp = services.BuildServiceProvider();
-        _ = sp.GetRequiredService<IOptions<JwtDetail>>().Value;
-        _ = sp.GetRequiredService<IOptions<EmailSettings>>().Value;
-
-        return services;
-    }
-
     public static IServiceCollection AddOptionsValidation<TOptions, TValidator>(this IServiceCollection services)
     where TOptions : class
     where TValidator : IValidator<TOptions>, new()
     {
-        services.PostConfigure<TOptions>(options =>
-        {
-            var validator = new TValidator();
-            var result = validator.Validate(options);
-            if (!result.IsValid)
-            {
-                throw new Exception(result.Errors.FirstOrDefault()?.ErrorMessage);
-            }
-        });
+        services.AddSingleton<IValidateOptions<TOptions>>(new FluentValidateOptions<TOptions>(new TValidator()));
+        services.AddOptions<TOptions>().ValidateOnStart();
         return services;
+    }
+
+    private sealed class FluentValidateOptions<TOptions>(IValidator<TOptions> validator) : IValidateOptions<TOptions>
+        where TOptions : class
+    {
+        public ValidateOptionsResult Validate(string? name, TOptions options)
+        {
+            var result = validator.Validate(options);
+            return result.IsValid
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail(result.Errors.Select(e => e.ErrorMessage));
+        }
     }
 }

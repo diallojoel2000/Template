@@ -31,6 +31,7 @@ public class JwtDetailTest
             s with { Audience = "FakeContext" },
             s with { Key = "" },
             s with { Key = " " },
+            s with { Key = "too-short" },
             s with { TokenValidityInMinutes = 0 },
             s with { RefreshTokenValidityInDays = 0 },
         };

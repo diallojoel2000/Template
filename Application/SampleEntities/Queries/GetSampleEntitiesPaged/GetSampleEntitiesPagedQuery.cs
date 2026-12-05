@@ -3,6 +3,7 @@ using Application.Common.Mappings;
 using Application.Common.Models;
 
 namespace Application.SampleEntities.Queries;
+
 public record GetSampleEntitiesPagedQuery : IRequest<PaginatedList<SampleEntityDto>>
 {
     public int PageNumber { get; init; } = 1;
@@ -19,6 +20,6 @@ internal class GetSampleEntitiesPagedQueryHandler : IRequestHandler<GetSampleEnt
     }
     public async Task<PaginatedList<SampleEntityDto>> Handle(GetSampleEntitiesPagedQuery request, CancellationToken cancellationToken)
     {
-        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize);
+        return await _context.SampleEntities.ProjectTo<SampleEntityDto>(_mapper.Config).PaginatedListAsync(request.PageNumber, request.PageSize, cancellationToken);
     }
 }

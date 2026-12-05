@@ -2,6 +2,8 @@ using Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 using Serilog.Enrichers.Sensitive;
+using System.Net;
+using IPNetwork = System.Net.IPNetwork;
 
 
 Log.Logger = new LoggerConfiguration()
@@ -37,7 +39,6 @@ try
     builder.Services.AddWebServices();
     builder.Services.BindOptions(builder.Configuration);
     builder.Services.OptionsPostConfiguration();
-    builder.Services.TriggerConfigurationValidation();
 
     // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 
@@ -58,11 +59,22 @@ try
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        // Tell the middleware to use Cloudflare's custom header
-        options.ForwardedForHeaderName = "CF-Connecting-IP";
-        // If running in internal networks/Docker, you may need to clear KnownNetworks/KnownProxies:
-        options.KnownIPNetworks.Clear();
-        options.KnownProxies.Clear();
+
+        // Only configured proxies are trusted; otherwise clients could spoof their IP address.
+        var section = builder.Configuration.GetSection("ForwardedHeaders");
+        var forwardedForHeader = section["ForwardedForHeaderName"];
+        if (!string.IsNullOrWhiteSpace(forwardedForHeader))
+        {
+            options.ForwardedForHeaderName = forwardedForHeader;
+        }
+        foreach (var proxy in section.GetSection("KnownProxies").Get<string[]>() ?? [])
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+        foreach (var network in section.GetSection("KnownNetworks").Get<string[]>() ?? [])
+        {
+            options.KnownIPNetworks.Add(IPNetwork.Parse(network));
+        }
     });
     var app = builder.Build();
 
@@ -99,6 +111,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {

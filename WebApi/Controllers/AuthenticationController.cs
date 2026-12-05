@@ -14,15 +14,15 @@ public class AuthenticationController : ApiControllerBase
     public async Task<ActionResult<ResponseDto<TokenVm>>> Login(LoginCommand command)
     {
         var response = await Mediator.Send(command);
-        return Ok(response);
+        return Respond(response, StatusCodes.Status401Unauthorized);
     }
 
     [AllowAnonymous]
     [HttpPost]
     [Route("Logout")]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
-        Response.Cookies.Delete("refreshToken");
+        await Mediator.Send(new LogoutCommand { Token = await GetAccessTokenAsync() });
         return Ok();
     }
 
@@ -31,16 +31,21 @@ public class AuthenticationController : ApiControllerBase
     [Route("RefreshToken")]
     public async Task<ActionResult<ResponseDto>> RefreshToken()
     {
+        var response = await Mediator.Send(new RefreshTokenCommand { Token = await GetAccessTokenAsync() });
+        return Respond(response, StatusCodes.Status401Unauthorized);
+    }
+
+    private async Task<string?> GetAccessTokenAsync()
+    {
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            var authHeader = Request.Headers["Authorization"].ToString();
+            var authHeader = Request.Headers.Authorization.ToString();
             if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
                 token = authHeader.Substring("Bearer ".Length).Trim();
             }
         }
-        var response = await Mediator.Send(new RefreshTokenCommand { Token = token });
-        return Ok(response);
+        return token;
     }
 }

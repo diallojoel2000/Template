@@ -7,6 +7,7 @@ using Application.Roles.Queries.GetRoles;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Controllers;
+
 public class RolesController : ApiControllerBase
 {
     [HttpGet]
@@ -27,7 +28,7 @@ public class RolesController : ApiControllerBase
     public async Task<ActionResult<ResponseDto>> CreateRole(CreateRoleCommand command)
     {
         var response = await Mediator.Send(command);
-        return Ok(response);
+        return Respond(response);
     }
     //
     [HttpPost]
@@ -35,6 +36,6 @@ public class RolesController : ApiControllerBase
     public async Task<ActionResult<ResponseDto>> UpdateRoleMatrix(UpdateRoleMatrixCommand command)
     {
         var response = await Mediator.Send(command);
-        return Ok(response);
+        return Respond(response);
     }
 }

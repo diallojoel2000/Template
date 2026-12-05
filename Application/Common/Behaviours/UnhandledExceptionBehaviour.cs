@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Application.Common.Exceptions;
+using Application.Common.Security;
+using Microsoft.Extensions.Logging;
 
 namespace Application.Common.Behaviours;
 
@@ -17,13 +19,18 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
         {
             return await next();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsExpected(ex, cancellationToken))
         {
             var requestName = typeof(TRequest).Name;
 
-            _logger.LogError(ex, "Template Request: Unhandled Exception for Request {Name} {@Request}", requestName, request);
+            _logger.LogError(ex, "Template Request: Unhandled Exception for Request {Name} {@Request}", requestName, SensitiveRequestAttribute.Redact(request));
 
             throw;
         }
     }
+
+    // Client errors and cancellations are handled by the API layer and aren't server faults.
+    private static bool IsExpected(Exception ex, CancellationToken cancellationToken) =>
+        ex is ValidationException or NotFoundException or ForbiddenAccessException or UnauthorizedAccessException
+        || (ex is OperationCanceledException && cancellationToken.IsCancellationRequested);
 }

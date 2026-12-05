@@ -1,8 +1,11 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Exceptions;
+using Application.Common.Interfaces;
 using Application.Common.Models;
+using Application.Common.Security;
 
 namespace Application.Users;
 
+[SensitiveRequest]
 public record CreateUserCommand : IRequest<ResponseDto>
 {
     public string FullName { get; set; } = null!;
@@ -33,12 +36,10 @@ internal class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Res
         if (!string.IsNullOrEmpty(request.AppRoleId))
         {
             var appRoleId = _encryptionService.GetDecryptedId(request.AppRoleId);
-            var appRole = await _context.AppRoles.FirstOrDefaultAsync(m => m.Id == appRoleId, cancellationToken);
-            if (appRole != null)
-            {
-                roleId = appRole.Id;
-                roleName = appRole.Name;
-            }
+            var appRole = await _context.AppRoles.FirstOrDefaultAsync(m => m.Id == appRoleId, cancellationToken)
+                          ?? throw new NotFoundException(nameof(Domain.Entities.AppRole), request.AppRoleId);
+            roleId = appRole.Id;
+            roleName = appRole.Name;
         }
 
 

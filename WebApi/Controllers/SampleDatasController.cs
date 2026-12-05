@@ -24,7 +24,7 @@ namespace WebApi.Controllers
         [HttpDelete("{id}")]
         public async Task<ActionResult<ResponseDto>> DeleteSampleEntity(string id)
         {
-            var response = await Mediator.Send(new DeleteSampleEntityCommand { Id = id});
+            var response = await Mediator.Send(new DeleteSampleEntityCommand { Id = id });
             return Ok(response);
         }
 
@@ -36,9 +36,9 @@ namespace WebApi.Controllers
         }
 
         [HttpGet("paged")]
-        public async Task<ActionResult<PaginatedList<SampleEntityDto>>> GetSampleEntitiesPaged([FromQuery] int pageNumber, [FromQuery] int pageSize)
+        public async Task<ActionResult<PaginatedList<SampleEntityDto>>> GetSampleEntitiesPaged([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
         {
-            var response = await Mediator.Send(new GetSampleEntitiesPagedQuery { PageNumber = pageNumber, PageSize = pageSize});
+            var response = await Mediator.Send(new GetSampleEntitiesPagedQuery { PageNumber = pageNumber, PageSize = pageSize });
             return Ok(response);
         }
 

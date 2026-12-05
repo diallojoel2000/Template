@@ -2,6 +2,7 @@
 using System.Text;
 
 namespace Application.Common.Models;
+
 public record JwtDetail
 {
     public string Issuer { get; set; } = null!;
@@ -17,8 +18,8 @@ public class JwtDetailValidator : AbstractValidator<JwtDetail>
     public JwtDetailValidator()
     {
         RuleFor(m => m.Issuer).NotEmpty().Must(IsAbsoluteUrl).WithMessage("Issuer must have an absolute Url");
-        RuleFor(m=>m.Audience).NotEmpty().Must(IsAbsoluteUrl).WithMessage("Audience must have an absolute Url");
-        RuleFor(m => m.Key).NotEmpty();
+        RuleFor(m => m.Audience).NotEmpty().Must(IsAbsoluteUrl).WithMessage("Audience must have an absolute Url");
+        RuleFor(m => m.Key).NotEmpty().MinimumLength(32).WithMessage("Jwt key must be at least 32 characters");
         RuleFor(m => m.TokenValidityInMinutes).GreaterThan(0);
         RuleFor(m => m.RefreshTokenValidityInDays).GreaterThan(0);
 

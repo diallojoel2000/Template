@@ -28,43 +28,42 @@ public class EmailNotification : IEmailNotification
             return;
         }
 
-        var smtp = new SmtpClient
+        if (_emailSettings.Disabled)
+        {
+            _logger.LogInformation("Email sending is disabled. Email to {Email} with subject {Subject} was not sent.", email, subject);
+            return;
+        }
+
+        using var smtp = new SmtpClient
         {
             Host = _emailSettings.ServerName,
             Port = _emailSettings.Port,
             EnableSsl = _emailSettings.UseSsl,
             Credentials = (!string.IsNullOrEmpty(_emailSettings.Username) && !string.IsNullOrEmpty(_emailSettings.Password)) ? new System.Net.NetworkCredential(_emailSettings.Username, _emailSettings.Password) : null
         };
-        var mailMessage = new MailMessage
+        using var mailMessage = new MailMessage
         {
             From = new MailAddress(_emailSettings.Username ?? "", _emailSettings.SenderName),
             To = { email },
             Subject = subject,
-            Body = GetMessageTemplate().Replace("{MessageBody}", message),
+            Body = (await GetMessageTemplateAsync()).Replace("{MessageBody}", message),
             IsBodyHtml = true,
             DeliveryNotificationOptions = DeliveryNotificationOptions.OnSuccess | DeliveryNotificationOptions.OnFailure
         };
-        mailMessage.ReplyToList.Add(new MailAddress(_emailSettings.ReturnAddress ?? ""));
-
-        if (cc.Any())
+        if (!string.IsNullOrWhiteSpace(_emailSettings.ReturnAddress))
         {
-            foreach (var c in cc)
-            {
-                mailMessage.CC.Add(c);
-            }
+            mailMessage.ReplyToList.Add(new MailAddress(_emailSettings.ReturnAddress));
+        }
+
+        foreach (var c in cc ?? [])
+        {
+            mailMessage.CC.Add(c);
         }
 
         if (attachment != null)
         {
             var stream = new MemoryStream(attachment.File);
-            stream.Position = 0;
-            var mailAttachment = new Attachment(stream, attachment.FileName, attachment.MediaType);
-            mailMessage.Attachments.Add(mailAttachment);
-        }
-        if(_emailSettings.Disabled)
-        {
-            _logger.LogInformation("Email sending is disabled. Email to {Email} with subject {Subject} and {Message} was not sent.", email, subject, message);
-            return;
+            mailMessage.Attachments.Add(new Attachment(stream, attachment.FileName, attachment.MediaType));
         }
 
         try
@@ -78,13 +77,14 @@ public class EmailNotification : IEmailNotification
             throw;
         }
     }
-    private string GetMessageTemplate()
+    private async Task<string> GetMessageTemplateAsync()
     {
-        if(!File.Exists(_emailSettings.Template))
+        var path = Path.Combine(AppContext.BaseDirectory, _emailSettings.Template.Replace('\\', Path.DirectorySeparatorChar));
+        if (!File.Exists(path))
         {
-            _logger.LogWarning("Email template file not found at {TemplatePath}. Using default template.", _emailSettings.Template);
-            return string.Empty;
+            _logger.LogWarning("Email template file not found at {TemplatePath}. Using default template.", path);
+            return "{MessageBody}";
         }
-        return File.ReadAllText(_emailSettings.Template);
+        return await File.ReadAllTextAsync(path);
     }
 }
