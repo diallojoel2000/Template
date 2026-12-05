@@ -104,7 +104,8 @@ public class IdentityService : IIdentityService
 
                 var token = CreateToken(new ClaimsIdentity(claims));
 
-                user.RefreshToken = GenerateRefreshToken();
+                var rawRefreshToken = GenerateRefreshToken();
+                user.RefreshToken = HashRefreshToken(rawRefreshToken);
                 user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
                 user.LastLogin = _dateTime.Now;
 
@@ -114,7 +115,7 @@ public class IdentityService : IIdentityService
                 {
                     Token = token
                 };
-                _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", user.RefreshToken);
+                _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", rawRefreshToken);
                 return response;
             }
             if (user.LockoutEnabled)
@@ -175,7 +176,7 @@ public class IdentityService : IIdentityService
         }
         var user = await _userManager.FindByNameAsync(username);
 
-        if (user == null || user.RefreshToken != refreshToken || user.RefreshTokenExpiryTime <= _dateTime.Now)
+        if (user == null || !RefreshTokenMatches(user.RefreshToken, refreshToken) || user.RefreshTokenExpiryTime <= _dateTime.Now)
         {
             response.IsSuccess = false;
             response.DisplayMessage = "Invalid access token or refresh token";
@@ -186,7 +187,7 @@ public class IdentityService : IIdentityService
         var token = CreateToken(new ClaimsIdentity(principal.Claims.ToList()));
         var newRefreshToken = GenerateRefreshToken();
 
-        user.RefreshToken = newRefreshToken;
+        user.RefreshToken = HashRefreshToken(newRefreshToken);
         user.RefreshTokenExpiryTime = _dateTime.Now.AddDays(_jwt.RefreshTokenValidityInDays);
         user.LastLogin = _dateTime.Now;
 
@@ -197,7 +198,7 @@ public class IdentityService : IIdentityService
         {
             Token = token
         };
-        _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", user.RefreshToken);
+        _httpContextAccessor?.HttpContext?.Response.Cookies.Append("refreshToken", newRefreshToken);
         return response;
     }
 
@@ -416,6 +417,16 @@ public class IdentityService : IIdentityService
         using var rng = RandomNumberGenerator.Create();
         rng.GetBytes(randomNumber);
         return Convert.ToBase64String(randomNumber);
+    }
+    private static string HashRefreshToken(string token)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    private static bool RefreshTokenMatches(string? storedHash, string? presentedToken)
+    {
+        if (string.IsNullOrEmpty(storedHash) || string.IsNullOrEmpty(presentedToken))
+            return false;
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(storedHash),
+            Encoding.UTF8.GetBytes(HashRefreshToken(presentedToken)));
     }
     private ClaimsPrincipal? GetPrincipalFromExpiredToken(string? token)
     {
